@@ -172,6 +172,7 @@ int main(int argc,char **argv) try {
             <<",\"tracking_state\":\""<<estimator.health.state<<"\",\"pose_valid\":"<<(estimator.health.valid?"true":"false")
             <<",\"reset_epoch\":"<<estimator.epoch<<",\"accepted_visual_features\":"<<estimator->accepted_visual_features()
             <<",\"tracking_reason\":\""<<estimator.health.reason<<"\""
+            <<",\"depth_motion_s\":"<<estimator.health.moving_time<<",\"depth_motion_limit_s\":"<<estimator.health.max_depth_motion
             <<",\"zero_velocity_update\":"<<(stationary_update?"true":"false")
             <<",\"image_mean_luma\":"<<luma_mean[0]<<",\"image_std_luma\":"<<luma_std[0]
             <<",\"last_msckf_update_age_s\":";

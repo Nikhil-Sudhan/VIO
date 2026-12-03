@@ -11,6 +11,10 @@ struct TrackingHealth {
   std::string state="initializing", reason="";
   bool valid=false, lost=false, locked=false;
   double last_visual=-1, last_constraint=-1, moving_time=0, previous=-1, lock_candidate=-1;
+  // Longest allowed gap without a visual or zero-velocity constraint after lock.
+  double max_constraint_gap=1.0;
+  // Accumulated unconstrained movement allowed before visual depth lock.
+  double max_depth_motion=2.0;
   void update(double t, bool current, bool zupt, size_t accepted, bool finite,
               double speed, double position_std) {
     if(lost) return;
@@ -28,12 +32,12 @@ struct TrackingHealth {
     }
     if(locked && (accepted>0 || zupt)) last_constraint=t;
     if(locked) {
-      if(last_constraint<0 || t-last_constraint>1.0) {fail("visual_corrections_expired");return;}
+      if(last_constraint<0 || t-last_constraint>max_constraint_gap) {fail("visual_corrections_expired");return;}
       state=zupt?"stationary":"tracking";valid=true;return;
     }
     if(zupt) {state="ready";return;}
     moving_time+=std::max(0.0,std::min(dt,.2));
-    if(moving_time>2.0) {fail("depth_initialization_timeout");return;}
+    if(moving_time>max_depth_motion) {fail("depth_initialization_timeout");return;}
     state="initializing_depth";
   }
 };

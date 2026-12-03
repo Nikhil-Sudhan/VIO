@@ -1,0 +1,49 @@
+diff --git a/config/pi-live.rviz b/config/pi-live.rviz
+index 72e1302..dd69cff 100644
+--- a/config/pi-live.rviz
++++ b/config/pi-live.rviz
+@@ -46,7 +46,7 @@ Visualization Manager:
+         Y: 0
+         Z: 0
+       Plane: XY
+-      Plane Cell Count: 80
++      Plane Cell Count: 400
+       Reference Frame: <Fixed Frame>
+       Value: true
+     - Class: rviz/TF
+@@ -96,7 +96,7 @@ Visualization Manager:
+       Head Length: 0.20000000298023224
+       Length: 0.30000001192092896
+       Line Style: Billboards
+-      Line Width: 0.009999999776482582
++      Line Width: 0.03999999910593033
+       Name: Path VIO
+       Offset:
+         X: 0
+@@ -231,7 +231,7 @@ Visualization Manager:
+   Views:
+     Current:
+       Class: rviz/Orbit
+-      Distance: 2
++      Distance: 18
+       Enable Stereo Rendering:
+         Stereo Eye Separation: 0.05999999865889549
+         Stereo Focal Distance: 1
+@@ -254,7 +254,7 @@ Visualization Manager:
+ Window Geometry:
+   Displays:
+     collapsed: false
+-  Height: 510
++  Height: 1000
+   Hide Left Dock: false
+   Hide Right Dock: true
+   Image Tracks:
+@@ -268,6 +268,6 @@ Window Geometry:
+     collapsed: false
+   Views:
+     collapsed: true
+-  Width: 1260
++  Width: 1920
+   X: 0
+-  Y: 62
++  Y: 36

@@ -22,7 +22,8 @@ html,body{width:100%;height:100%;margin:0;overflow:hidden;background:#000;color:
 #screen{display:block;width:100vw;height:100vh;object-fit:contain}
 #controls{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;flex-direction:column;background:#0009;gap:14px}
 #controls.hidden{display:none}button,a{font:inherit;padding:14px 22px;border-radius:8px;border:0;cursor:pointer}a{color:white}#status{max-width:650px;white-space:pre-wrap;text-align:center}
-</style><img id="screen" alt=""><div id="controls">
+#live{position:fixed;left:0;right:0;bottom:0;padding:8px 14px;background:#000c;font-size:16px;white-space:pre-wrap;text-align:center;pointer-events:none}
+</style><img id="screen" alt=""><div id="live" hidden></div><div id="controls">
 <button id="raw" onclick="action('start_raw')">Record sensors</button>
 <button id="start" onclick="action('start')">Start live tracking</button>
 <button id="stop" onclick="action('stop')" hidden>Stop and save</button>
@@ -51,6 +52,7 @@ document.addEventListener('keydown',e=>{if(e.key==='Escape')controls.classList.r
 document.addEventListener('fullscreenchange',()=>{if(!document.fullscreenElement)controls.classList.remove('hidden')});
 async function state(){try{
  let x=await(await fetch('/state')).json();st.textContent=x.message;
+ const live=document.getElementById('live');live.textContent=x.message;live.hidden=!x.running;
  document.getElementById('video').hidden=!x.video;
  if(x.running)seenLive=true;
  if(active&&!x.running&&(seenLive||Date.now()-requestedAt>20000)){active=false;controls.classList.remove('hidden')}

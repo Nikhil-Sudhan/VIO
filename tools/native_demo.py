@@ -18,11 +18,11 @@ ROOT = Path(__file__).resolve().parents[1]
 
 
 class Demo(QtWidgets.QWidget):
-    def __init__(self, calibration=None, seconds=120, camera_config=None, archive_camera=False):
+    def __init__(self, calibration=None, seconds=300, camera_config=None, archive_camera=False):
         super().__init__()
         self.seconds = seconds
         self.archive_camera = archive_camera
-        self.calibration = calibration or ROOT/'calibration/new-case-20261004/supervised-natural-v3/estimator_config.yaml'
+        self.calibration = calibration or ROOT/'calibration/new-case-20261004/supervised-natural-v4/estimator_config.yaml'
         self.camera_config = camera_config or ROOT/'config/camera-candidate.json'
         self.setWindowTitle('OpenVINS Live — camera + IMU')
         self.resize(420, 230)
@@ -32,20 +32,21 @@ class Demo(QtWidgets.QWidget):
         self.folder = self.logpath = None
         self.start_time = 0
         self.raw_mode = False
+        self.slide_origin = None
         layout = QtWidgets.QVBoxLayout(self)
         from calibration_guard import read_yaml
         grid_features = read_yaml(self.calibration).get('use_aprilgrid_features', False)
         scene = ('Keep one AprilGrid sheet visible in a well-lit scene.' if grid_features
                  else 'Point at a well-lit scene with texture, such as books or shelves.')
-        instructions = QtWidgets.QLabel(f'{scene}\nKeep still until the status says ready to move.\nMove sideways slowly until tracking starts, then explore slowly.\n\nExperimental local mapping · each run lasts {seconds} seconds.')
+        instructions = QtWidgets.QLabel(f'{scene}\nKeep still until the status says ready to move.\nMove sideways slowly until tracking starts, then explore slowly.\n\nExperimental local mapping · press Stop and save when finished (auto-saves after {seconds//60} min).')
         layout.addWidget(instructions)
         self.status = QtWidgets.QLabel('Ready')
         self.status.setWordWrap(True)
         layout.addWidget(self.status)
-        self.start_button = QtWidgets.QPushButton(f'Start live ({seconds} sec)')
+        self.start_button = QtWidgets.QPushButton('Start live')
         self.start_button.clicked.connect(self.start)
         layout.addWidget(self.start_button)
-        self.raw_button = QtWidgets.QPushButton(f'Record sensors ({seconds} sec maximum)')
+        self.raw_button = QtWidgets.QPushButton('Record sensors')
         self.raw_button.clicked.connect(lambda: self.start(raw=True))
         layout.addWidget(self.raw_button)
         from calibration_guard import checked_bundle
@@ -227,7 +228,8 @@ class Demo(QtWidgets.QWidget):
                     pass
             self.status.setText(message)
             return
-        remaining = max(0, self.seconds-int(time.monotonic()-self.start_time))
+        # Manual stop; the recorder's RAM budget still auto-saves at self.seconds.
+        elapsed_text = '{}:{:02d} recorded.'.format(*divmod(int(time.monotonic()-self.start_time), 60))
         if self.raw_mode:
             if self.folder is None:
                 return
@@ -250,7 +252,7 @@ class Demo(QtWidgets.QWidget):
                     message = f'Keep still — {max(1, int(5-elapsed)+1)} s remaining.'
                 else:
                     message = 'Recording sensors: move sideways slowly, then back. Press Stop and save when resting.'
-                self.status.setText(f'{message}\n{remaining} seconds remaining. No live tracking.')
+                self.status.setText(f'{message}\n{elapsed_text} No live tracking.')
             except (OSError, ValueError, KeyError):
                 pass
             return
@@ -270,16 +272,64 @@ class Demo(QtWidgets.QWidget):
                 labels = {
                     'initializing': ('Tracking lost — keep still to initialize a separate local map.'
                                      if snap.get('reset_epoch', 0) else 'Initializing — keep the rig completely still.'),
-                    'ready': 'Ready — move sideways slowly to establish depth.',
+                    'ready': 'Ready — now slide sideways about 20 cm in one smooth move.',
                     'initializing_depth': 'Establishing depth — position is not available yet.',
                     'tracking': 'Tracking natural features in the current local map.',
                     'stationary': 'Stationary — local map retained.',
                     'lost': 'Tracking lost — hold still to start a separate local map.',
                 }
                 text = labels.get(snap.get('tracking_state'), 'Output unverified — tracking health evidence missing.')
-            self.status.setText(f'{text}\n{remaining} seconds remaining.')
+                text += self.slide_progress(snap)
+                if snap.get('image_mean_luma', 255) < 60:
+                    text += '\nLow light — turn on more lights for better tracking.'
+            self.status.setText(f'{text}\n{elapsed_text}')
         except (OSError, ValueError, TypeError):
             pass
+
+    def latest_frame(self):
+        # Most recent archived camera frame of the live take (RAM staging).
+        current = capture_folder(self.folder)
+        count = json.loads((current/'session.json').read_text())['frames_written']
+        return current/'images'/f'{count-1:06d}.pgm' if count else None
+
+    @staticmethod
+    def image_shift(reference, path):
+        # Whole-image shift in full-resolution pixels by phase correlation on a 4x
+        # downsampled frame. Measured by the camera, unlike the pre-lock IMU estimate.
+        import numpy as np
+        from PIL import Image
+        image = np.asarray(Image.open(path).reduce(4), dtype=np.float32)
+        image = (image-image.mean())*reference[1]
+        cross = np.fft.fft2(reference[0])*np.conj(np.fft.fft2(image))
+        response = np.fft.ifft2(cross/(np.abs(cross)+1e-9)).real
+        y, x = np.unravel_index(response.argmax(), response.shape)
+        h, w = response.shape
+        return 4*((x if x < w/2 else x-w)**2+(y if y < h/2 else y-h)**2)**.5
+
+    def slide_progress(self, snap):
+        # Guidance only, from real image motion since the last ready frame.
+        # A turn also moves the image, so the hint asks for a sideways slide.
+        import numpy as np
+        from PIL import Image
+        state = snap.get('tracking_state')
+        try:
+            path = self.latest_frame()
+            if path is None:
+                return ''
+            if state == 'ready':
+                image = np.asarray(Image.open(path).reduce(4), dtype=np.float32)
+                window = np.outer(np.hanning(image.shape[0]), np.hanning(image.shape[1])).astype(np.float32)
+                self.slide_origin = ((image-image.mean())*window, window)
+                return ''
+            if state != 'initializing_depth' or self.slide_origin is None:
+                return ''
+            moved = self.image_shift(self.slide_origin, path)
+        except (OSError, ValueError, KeyError):
+            return ''
+        hint = ('Slide further sideways — do not turn!' if moved < 30 else
+                'Keep sliding sideways…' if moved < 60 else 'Good — keep the same direction.')
+        used, limit = snap.get('depth_motion_s', 0), snap.get('depth_motion_limit_s', 0)
+        return f'\nCamera view moved {moved:.0f} px of ~60 needed · {used:.1f} of {limit:.0f} s. {hint}'
 
     def closeEvent(self, event):
         if self.record is not None and self.record.poll() is None:
@@ -305,8 +355,8 @@ if __name__ == '__main__':
     parser.add_argument('--camera-config', type=Path, help='Camera acquisition configuration matching the reviewed bundle')
     parser.add_argument('--start', action='store_true')
     parser.add_argument('--view-last', action='store_true')
-    parser.add_argument('--archive-camera', action='store_true', help='Save every raw image for diagnostic replay; about 1.2 GB per 120-second run')
-    parser.add_argument('--seconds', type=int, default=120, help='Bounded recording duration, 15 to 300 seconds (default: 120)')
+    parser.add_argument('--archive-camera', action='store_true', help='Save every raw image for diagnostic replay; about 1.2 GB per two minutes')
+    parser.add_argument('--seconds', type=int, default=300, help='Safety auto-save limit, 15 to 300 seconds; runs normally end with Stop (default: 300)')
     args = parser.parse_args()
     if not 15 <= args.seconds <= 300:
         parser.error('--seconds must be between 15 and 300')

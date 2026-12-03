@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #pragma once
+#include <cstdlib>
 #include <deque>
+#include <iostream>
 #include <filesystem>
 #include <fstream>
 #include <iomanip>
@@ -17,12 +19,14 @@
 template<class Manager> class SupervisedVio {
   ov_msckf::VioManagerOptions options_;
   bool aprilgrid_, tag_zupt_, enabled_;
+  double max_gap_=1.0, max_depth_=2.0;
   int corners_;
   std::unique_ptr<Manager> manager_;
   std::deque<ov_core::ImuData> history_;
   std::ofstream health_log_, valid_poses_, landmarks_, epochs_;
   std::filesystem::path output_;
   std::map<size_t,Eigen::Vector3d> map_;
+  void apply_limits() {health.max_constraint_gap=max_gap_;health.max_depth_motion=max_depth_;}
   void make_manager() { manager_=std::make_unique<Manager>(options_,aprilgrid_,corners_,tag_zupt_); }
   void save_map() {
     if(map_.empty()) return;
@@ -39,6 +43,17 @@ public:
                 bool enabled,const std::filesystem::path &output)
       : options_(options),aprilgrid_(aprilgrid),tag_zupt_(tag_zupt),enabled_(enabled),corners_(corners),output_(output) {
     make_manager();
+    // Live-only override; replays and tests keep the reviewed 1 s default.
+    if(const char *gap=std::getenv("VIO_MAX_VISUAL_GAP_S")) {
+      const double value=std::atof(gap);
+      if(value>=0.5 && value<=3.0) max_gap_=value;
+    }
+    if(const char *depth=std::getenv("VIO_MAX_DEPTH_MOTION_S")) {
+      const double value=std::atof(depth);
+      if(value>=1.0 && value<=8.0) max_depth_=value;
+    }
+    apply_limits();
+    std::cerr<<"[supervisor]: max_visual_gap_s="<<max_gap_<<" max_depth_motion_s="<<max_depth_<<std::endl;
     health_log_.open(output/"tracking.csv");valid_poses_.open(output/"valid-poses.csv");
     landmarks_.open(output/"landmarks.csv");epochs_.open(output/"epochs.csv");
     for(auto *f:{&health_log_,&valid_poses_,&landmarks_,&epochs_}) {f->exceptions(std::ios::failbit|std::ios::badbit);*f<<std::setprecision(17);}
@@ -65,7 +80,7 @@ public:
     if(enabled_ && health.lost) {
       save_map();map_.clear();++epoch;
       epochs_<<epoch<<",start,"<<c.timestamp<<",reinitialization\n";
-      make_manager();health=TrackingHealth{};
+      make_manager();health=TrackingHealth{};apply_limits();
       for(const auto &m:history_) manager_->feed_measurement_imu(m);
     }
     manager_->feed_measurement_camera(c);
