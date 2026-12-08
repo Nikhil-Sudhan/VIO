@@ -35,3 +35,29 @@ The actual VIO transmitter and firmware-specific parameter profile are deliberat
 - [Raspberry Pi UART configuration](https://www.raspberrypi.com/documentation/computers/configuration.html#configuring-uarts): Pi 5 debug UART/default alias differs from older Pi assumptions.
 
 Dependency wheel filenames, hashes and versions are recorded in `config/bench-deps.lock.json` and `config/bench-requirements.txt`. This separate environment does not replace camera-stack packages.
+
+## Bench link established — 2026-12-08
+
+Verified on the bench (FC disarmed, separate Pi power, only TX/RX/GND wired):
+
+- **Firmware:** ArduPilot 4.7.2 (official), MAV_TYPE 2 (quad), sysid 1. Full parameter backup before any change: `data/pixhawk-ttyAMA2-20261208-before/`.
+- **Wiring:** FC TX → Pi pin 29 (GPIO5), FC RX → Pi pin 7 (GPIO4), GND → Pi pin 14. Pi side is UART2 (`dtoverlay=uart2-pi5`, `/dev/ttyAMA2`). FC side proved to be **SERIAL2 (TELEM2)**: raising only `SERIAL2_BAUD` moved the heartbeat to the new rate.
+- **Link:** 921600 baud, no flow control. 20 s at ~90 msg/s: 0 lost, 0 bad frames; commands acknowledged.
+- **Rangefinder via Pi:** FC accepts `DISTANCE_SENSOR` from the Pi (synthetic 150 cm read back as 1.50 m in `RANGEFINDER`). Live TFmini-S frames were all distance 0 (sensor too close/covered on the bench); repeat `tools/fc_link_check.py` with a clear view ≥ 20 cm.
+
+Parameter changes (audited old→new with readback in `data/pixhawk-config-20261208.json`, applied by `tools/pixhawk_configure.py`):
+
+| Parameter | Old | New | Why |
+|---|---|---|---|
+| SERIAL2_BAUD | 57 | 921 | 30 Hz odometry does not fit in 57600 |
+| BRD_SER2_RTSCTS | 2 | 0 | CTS/RTS not wired |
+| VISO_TYPE | 0 | 1 | accept MAVLink external odometry |
+| RNGFND1_TYPE | 0 | 10 | rangefinder data from Pi over MAVLink |
+| RNGFND1_MIN / MAX | 0.2 / 7 | 0.2 / 8 | match `config/rangefinder-tfmini-s.yaml` |
+| RNGFND1_ORIENT | — | 25 | downward (default after enabling) |
+| EK3_SRC2_POSXY / VELXY / VELZ / YAW | 0 | 6 | ExtNav as source **set 2** |
+| EK3_SRC2_POSZ | 1 | 1 | baro (unchanged) |
+
+**Deliberately unchanged:** EKF source set 1 (still GPS), arming checks, failsafes, modes. The FC behaves as before until something selects source set 2 (`MAV_CMD_SET_EKF_SOURCE_SET` or an RC switch with option 90). `VISO_POS_X/Y/Z` stay 0 until the downward rig's IMU/camera-to-FC transform is measured. No VIO is transmitted yet; items 4–5 above still apply.
+
+Bench pre-arm messages seen (not addressed): `RC not found`, `Hardware safety switch`, `Compass 1 not healthy`.
