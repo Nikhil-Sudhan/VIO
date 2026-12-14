@@ -58,9 +58,24 @@ def main():
         w = csv.writer(f,lineterminator='\n');w.writerow(['#t_ns','wx','wy','wz','ax','ay','az'])
         for r in imu:
             w.writerow([r['mapped_boot_ns'],*[r['g'+x+'_rad_s'] for x in 'xyz'],*[r['a'+x+'_m_s2'] for x in 'xyz']])
+    range_rows = 0
+    if (folder/'range.csv').exists():
+        # Only frames whose last-byte arrival was observed have a usable time.
+        with (folder/'range.csv').open() as f, (a.output/'ranges.csv').open('x',newline='') as out:
+            w = csv.writer(out,lineterminator='\n');w.writerow(['#t_ns','range_m','strength','temperature_c','direct'])
+            last = 0
+            for r in csv.DictReader(f):
+                if r['direct'] != 'True':
+                    continue
+                t = int(r['transmit_start_boot_ns'])
+                if t <= last:
+                    raise ValueError('Nonmonotonic range finder times')
+                last = t
+                w.writerow([t,int(r['distance_cm'])/100,r['strength'],r['temperature_c'],1]);range_rows += 1
     evidence = {'scope':'Pi measurement export; not accepted estimator calibration or VIO output',
         'session':str(folder),'camera_config_sha256':session['camera_config_sha256'],
-        'counts':{'images':len(frames),'imu':len(imu)},
+        'counts':{'images':len(frames),'imu':len(imu),'ranges_direct':range_rows},
+        'range_timestamp':'UART transmit start from host read completion; device latency not included' if range_rows else None,
         'source_sha256':{str(p.relative_to(folder)):hashlib.sha256(p.read_bytes()).hexdigest()
             for p in [report_path,imu_path,folder/'frames.csv',folder/'session.json']},
         'images':'Absolute paths to preserved original 8-bit images; no image transformation',

@@ -77,7 +77,7 @@ def main():
             labels = {
                 'initializing': ('RECOVERING AFTER LOSS - keep still; new local map'
                                  if snap.get('reset_epoch', 0) else 'INITIALIZING - keep the rig still'),
-                'ready': 'READY - move sideways slowly to establish depth',
+                'ready': 'READY - pick up and move',
                 'initializing_depth': 'ESTABLISHING DEPTH - pose not available',
                 'tracking': f'TRACKING | {count} current 3D features',
                 'stationary': 'STATIONARY - local map retained',

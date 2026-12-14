@@ -1,0 +1,7 @@
+# AprilGrid 6x6 t36h11 printed on A4 from calibration/target/aprilgrid-a4.pdf, 100% scale.
+# USER-MEASURED 2026-12-04: black tag edge = 20 mm exactly. Spacing ratio from the PDF layout (6 mm gap).
+target_type: aprilgrid
+tagCols: 6
+tagRows: 6
+tagSize: 0.020
+tagSpacing: 0.3

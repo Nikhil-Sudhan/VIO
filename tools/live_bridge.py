@@ -1,6 +1,8 @@
 """Bounded acquisition-to-OpenVINS transport; no hardware devices opened here."""
 import math
 import json
+import os
+import select
 import queue
 import re
 import shutil
@@ -11,13 +13,13 @@ import time
 import traceback
 from pathlib import Path
 from online_imu import CausalClock,FifoDecoder
-from stream_protocol import MAGIC,imu_packet,camera_packet,end_packet
+from stream_protocol import MAGIC,MAGIC_RANGE,imu_packet,camera_packet,range_packet,end_packet
 
 ROOT=Path(__file__).resolve().parents[1]
 
 
 class LiveBridge:
-    def __init__(self,config,folder,stop_event,errors,ram_output=False):
+    def __init__(self,config,folder,stop_event,errors,ram_output=False,range_config=None):
         self.folder=Path(folder)
         self.scratch=None
         self.events=queue.Queue(maxsize=256)
@@ -25,7 +27,8 @@ class LiveBridge:
         self.decoder=FifoDecoder();self.clock=CausalClock()
         self.report={'scope':'Experimental physical stream; output requires separate validation',
             'imu_sent':0,'camera_sent':0,'clock_warmup_imu_excluded':0,'clock_warmup_camera_excluded':0,
-            'event_queue_high_water':0,'normal_end_sent':False}
+            'event_queue_high_water':0,'normal_end_sent':False,
+            'range_sent':0,'range_warmup_excluded':0,'range_not_direct_excluded':0}
         self.report.update(max_event_queue_wait_ms=0.0,max_event_processing_ms=0.0,
                            max_camera_write_ms=0.0,max_imu_group_write_ms=0.0)
         output_folder=self.folder
@@ -45,9 +48,46 @@ class LiveBridge:
         self.console_path=output_folder/'estimator.log'
         self.console=self.console_path.open('xb')
         self.command=[str(ROOT/'build/adapter/vio_stream'),str(Path(config).resolve()),str(output_folder/'vio'),'live']
+        self.magic=MAGIC
+        if range_config is not None:
+            self.command.append(str(Path(range_config).resolve()));self.magic=MAGIC_RANGE
+            self.report['range_config']=str(Path(range_config).resolve())
         self.child=None
+        self.start_estimator()
         self.thread=threading.Thread(target=self.run,name='estimator-transport',daemon=True)
         self.thread.start()
+
+    def start_estimator(self,timeout_s=60.0):
+        # Start the estimator before any sensor and wait until it is fully
+        # constructed. Starting it lazily on the first IMU sample made the first
+        # run after a reboot fail: cold-cache startup took >1 s, so that sample
+        # was rejected as stale (2026-12-08 runs 172454 and 174459).
+        ready_r,ready_w=os.pipe()
+        try:
+            env=dict(os.environ,VIO_READY_FD=str(ready_w))
+            self.child=subprocess.Popen(self.command,stdin=subprocess.PIPE,stdout=self.console,stderr=subprocess.STDOUT,
+                                        cwd=ROOT,env=env,pass_fds=(ready_w,))
+            os.close(ready_w);ready_w=None
+            self.child.stdin.write(self.magic);self.child.stdin.flush()
+            started=time.monotonic()
+            self.report['estimator_ready_s']=None
+            readable,_,_=select.select([ready_r],[],[],timeout_s)
+            signal=os.read(ready_r,1) if readable else b''
+            if signal!=b'R':
+                code=self.child.poll()
+                if code is None:
+                    self.child.kill();self.child.wait(timeout=5)
+                    raise RuntimeError(f'Estimator not ready within {timeout_s:.0f} s; see estimator.log')
+                raise RuntimeError(f'Estimator exited during startup (code {code}); see estimator.log')
+            self.report['estimator_ready_s']=round(time.monotonic()-started,3)
+        except BaseException:
+            if self.child is not None and self.child.poll() is None:
+                self.child.kill();self.child.wait(timeout=5)
+            self.console.close()
+            raise
+        finally:
+            os.close(ready_r)
+            if ready_w is not None:os.close(ready_w)
 
     def submit(self,event):
         self.events.put_nowait((time.monotonic_ns(),event))
@@ -59,9 +99,6 @@ class LiveBridge:
             if ns is None:
                 self.report['clock_warmup_imu_excluded']+=1;continue
             values=[v*math.pi/180*.0175 for v in group['gyro']]+[v*9.80665*.000122 for v in group['accel']]
-            if self.child is None:
-                self.child=subprocess.Popen(self.command,stdin=subprocess.PIPE,stdout=self.console,stderr=subprocess.STDOUT,cwd=ROOT)
-                self.child.stdin.write(MAGIC)
             write_started=time.monotonic_ns()
             self.child.stdin.write(imu_packet(ns,group['receipt_ns'],self.report['imu_sent'],values))
             self.report['max_imu_group_write_ms']=max(self.report['max_imu_group_write_ms'],(time.monotonic_ns()-write_started)/1e6)
@@ -84,12 +121,23 @@ class LiveBridge:
                     self.child.stdin.write(camera_packet(item['timestamp_ns'],item['receipt_ns'],item['sequence'],item['pixels']))
                     self.report['max_camera_write_ms']=max(self.report['max_camera_write_ms'],(time.monotonic_ns()-write_started)/1e6)
                     self.report['camera_sent']+=1
+                elif item['kind']=='range':
+                    # Only frames whose final byte arrival was observed carry a
+                    # usable time; backlog frames stay in the raw archive only.
+                    if self.magic!=MAGIC_RANGE:raise ValueError('Range event without range estimator config')
+                    if not self.report['imu_sent']:
+                        self.report['range_warmup_excluded']+=1;continue
+                    if not item['direct']:
+                        self.report['range_not_direct_excluded']+=1;continue
+                    self.child.stdin.write(range_packet(item['transmit_start_boot_ns'],item['host_receipt_boot_ns'],item['sequence'],
+                        item['distance_cm']/100,item['strength'],item['temperature_c'],True))
+                    self.report['range_sent']+=1
                 else:raise ValueError('Unknown acquisition event')
-                if self.child is not None:self.child.stdin.flush()
+                self.child.stdin.flush()
                 self.report['max_event_processing_ms']=max(self.report['max_event_processing_ms'],(time.monotonic_ns()-started)/1e6)
             groups,trimmed=self.decoder.finish();self.emit_groups(groups)
             self.report['trailing_incomplete_slot_trimmed']=trimmed
-            if self.child is None:raise RuntimeError('No usable IMU stream after clock warmup')
+            if not self.report['imu_sent']:raise RuntimeError('No usable IMU stream after clock warmup')
             self.child.stdin.write(end_packet());self.child.stdin.close();self.report['normal_end_sent']=True
             code=self.child.wait(timeout=10);self.report['estimator_exit_code']=code
             if code:raise RuntimeError(f'Estimator failed with exit code {code}; see estimator.log')

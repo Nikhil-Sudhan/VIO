@@ -1,0 +1,57 @@
+{
+  "scope": "Recorded-data software evaluation. Health gates are not ground truth or accuracy validation.",
+  "folder": "/home/pluto/vio-project/data/downward-case-20261204/take2-replay-run2",
+  "processed_frames": 5840,
+  "valid_pose_count": 61,
+  "segments": [
+    {
+      "epoch": 0,
+      "camera_frames": 438,
+      "valid_pose_count": 61,
+      "states": {
+        "initializing": 18,
+        "initializing_depth": 35,
+        "ready": 323,
+        "tracking": 61,
+        "lost": 1
+      },
+      "lost_events": [
+        {
+          "reset_epoch": "0",
+          "event": "lost",
+          "t_rel_s": "23.910940161000003",
+          "reason": "visual_corrections_expired"
+        }
+      ],
+      "persistent_landmarks": 22,
+      "first_valid_time_s": 20.860604161,
+      "last_valid_time_s": 23.860934161000003,
+      "max_position_norm_m": 0.15669765689367565,
+      "final_position_norm_m": 0.15669765689367565,
+      "max_speed_m_s": 0.1244471351211511,
+      "final_speed_m_s": 0.08624205482859847
+    },
+    {
+      "epoch": 1,
+      "camera_frames": 5402,
+      "valid_pose_count": 0,
+      "states": {
+        "initializing": 5175,
+        "initializing_depth": 1,
+        "ready": 226
+      },
+      "lost_events": [],
+      "persistent_landmarks": 0
+    }
+  ],
+  "lost_events": [
+    {
+      "reset_epoch": "0",
+      "event": "lost",
+      "t_rel_s": "23.910940161000003",
+      "reason": "visual_corrections_expired"
+    }
+  ],
+  "map_scope": "Sparse local landmarks only. Independent reset frames are not registered; no loop closure.",
+  "navigation_validated": false
+}

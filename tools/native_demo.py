@@ -15,6 +15,8 @@ from PyQt5 import QtCore, QtGui, QtWidgets
 from recording_storage import capture_folder
 
 ROOT = Path(__file__).resolve().parents[1]
+RANGE_DEVICE = '/dev/ttyAMA0'
+RANGE_CONFIG = ROOT/'config/rangefinder-tfmini-s.yaml'
 
 
 class Demo(QtWidgets.QWidget):
@@ -22,11 +24,12 @@ class Demo(QtWidgets.QWidget):
         super().__init__()
         self.seconds = seconds
         self.archive_camera = archive_camera
-        self.calibration = calibration or ROOT/'calibration/new-case-20261004/supervised-natural-v4/estimator_config.yaml'
+        self.calibration = calibration or ROOT/'calibration/downward-case-20261204/supervised-downward-v2/estimator_config.yaml'
         self.camera_config = camera_config or ROOT/'config/camera-candidate.json'
         self.setWindowTitle('OpenVINS Live — camera + IMU')
         self.resize(420, 230)
         self.record = self.bridge = self.rviz = self.master = None
+        self.led = None  # LED health watchdog (tools/led_watchdog.py)
         self.video = None
         self.video_path = None
         self.folder = self.logpath = None
@@ -38,7 +41,7 @@ class Demo(QtWidgets.QWidget):
         grid_features = read_yaml(self.calibration).get('use_aprilgrid_features', False)
         scene = ('Keep one AprilGrid sheet visible in a well-lit scene.' if grid_features
                  else 'Point at a well-lit scene with texture, such as books or shelves.')
-        instructions = QtWidgets.QLabel(f'{scene}\nKeep still until the status says ready to move.\nMove sideways slowly until tracking starts, then explore slowly.\n\nExperimental local mapping · press Stop and save when finished (auto-saves after {seconds//60} min).')
+        instructions = QtWidgets.QLabel(f'{scene}\nRest the rig on the floor or hold it steady for half a second, then pick it up and move.\nTracking starts as soon as the camera and lidar see the floor, then explore slowly.\n\nExperimental local mapping · press Stop and save when finished (auto-saves after {seconds//60} min).')
         layout.addWidget(instructions)
         self.status = QtWidgets.QLabel('Ready')
         self.status.setWordWrap(True)
@@ -82,6 +85,30 @@ class Demo(QtWidgets.QWidget):
         if review.exists() and json.loads(review.read_text()).get('usable_vio') is False:
             self.status.setText('Last run failed: '+json.loads(review.read_text())['reason'])
 
+    @staticmethod
+    def range_line(snap):
+        # Actual estimator range-update status for the latest processed frame.
+        status = snap.get('range_status')
+        if not status or status == 'no_config':
+            return ''
+        names = {'updated': 'fused', 'surface_initialized': 'floor set', 'surface_reinitialized': 'new surface set',
+                 'surface_change': 'surface changed', 'chi2_rejected': 'rejected (inconsistent)',
+                 'tilt_limit': 'too tilted', 'no_usable_sample': 'no valid reading', 'no_samples': 'no data'}
+        line = f"\nLidar: {names.get(status, status)}"
+        if snap.get('range_m') is not None:
+            line += f" — range {snap['range_m']:.2f} m"
+        if snap.get('range_height_above_surface_m') is not None:
+            line += f", height above surface {snap['range_height_above_surface_m']:.2f} m"
+        return line
+
+    @staticmethod
+    def range_arguments(raw):
+        # Downward TFmini-S: recorded in both modes, fused only in live mode.
+        # VIO_NO_RANGE_FINDER=1 restores the camera+IMU-only launch.
+        if os.environ.get('VIO_NO_RANGE_FINDER') == '1' or not Path(RANGE_DEVICE).exists():
+            return []
+        return ['--range-finder', RANGE_DEVICE] + ([] if raw else ['--range-config', str(RANGE_CONFIG)])
+
     def spawn(self, command, name):
         log = (ROOT/'data/native-control'/name).open('ab')
         proc = subprocess.Popen(command, cwd=ROOT, stdout=log, stderr=subprocess.STDOUT)
@@ -106,7 +133,7 @@ class Demo(QtWidgets.QWidget):
             except OSError:
                 self.master = self.spawn(['roscore', '-p', '11319'], 'roscore.log')
         self.raw_mode = bool(raw)
-        for proc in [self.bridge, self.rviz]:
+        for proc in [self.bridge, self.rviz, self.led]:
             if proc is not None and proc.poll() is None:
                 proc.terminate()
                 try:
@@ -122,11 +149,13 @@ class Demo(QtWidgets.QWidget):
             *(['--ram-recording', '--temperature', '--image-format', 'pgm'] if raw else [
                 '--experimental-calibration', '--image-format', 'pgm', '--ram-recording', '--temperature',
                 '--estimator-config', str(self.calibration)]),
+            *self.range_arguments(raw),
             '--config', str(self.camera_config),
             '--output', str(ROOT/'data/native-live')], cwd=ROOT, stdout=log, stderr=subprocess.STDOUT)
         log.close()
         self.folder = None
         self.bridge = None
+        self.led = None
         self.rviz = self.video = None
         if not raw:
             self.rviz = self.spawn(['bash', 'tools/run_rviz.sh'], f'{name}-rviz.log')
@@ -202,6 +231,9 @@ class Demo(QtWidgets.QWidget):
                 (ROOT/'data/native-control/current-session.txt').write_text(str(candidate)+'\n')
                 if not self.raw_mode:
                     self.bridge = self.spawn(['/usr/bin/python3', 'tools/rviz_bridge.py', str(candidate)], 'bridge.log')
+                    # Read-only LED indicator; keeps running after the run ends so a
+                    # crash shows solid on. Replaced on next Start, stopped on close.
+                    self.led = self.spawn(['/usr/bin/python3', 'tools/led_watchdog.py', '--session', str(candidate)], 'led-watchdog.log')
         code = self.record.poll()
         if code is not None:
             if self.video is not None and self.video.poll() is None:
@@ -270,10 +302,10 @@ class Demo(QtWidgets.QWidget):
                 text = 'Scene too dark — turn on the room lights.'
             else:
                 labels = {
-                    'initializing': ('Tracking lost — keep still to initialize a separate local map.'
-                                     if snap.get('reset_epoch', 0) else 'Initializing — keep the rig completely still.'),
-                    'ready': 'Ready — now slide sideways about 20 cm in one smooth move.',
-                    'initializing_depth': 'Establishing depth — position is not available yet.',
+                    'initializing': ('Tracking lost — restarting in a separate local map when the floor is in view.'
+                                     if snap.get('reset_epoch', 0) else 'Starting — rest the rig or hold it steady for a moment.'),
+                    'ready': 'Ready — pick up and move.',
+                    'initializing_depth': 'Starting — position is not available yet.',
                     'tracking': 'Tracking natural features in the current local map.',
                     'stationary': 'Stationary — local map retained.',
                     'lost': 'Tracking lost — hold still to start a separate local map.',
@@ -282,6 +314,7 @@ class Demo(QtWidgets.QWidget):
                 text += self.slide_progress(snap)
                 if snap.get('image_mean_luma', 255) < 60:
                     text += '\nLow light — turn on more lights for better tracking.'
+                text += self.range_line(snap)
             self.status.setText(f'{text}\n{elapsed_text}')
         except (OSError, ValueError, TypeError):
             pass
@@ -343,7 +376,7 @@ class Demo(QtWidgets.QWidget):
                 self.record.wait(timeout=15)
             except subprocess.TimeoutExpired:
                 self.record.terminate()
-        for proc in [self.bridge, self.rviz, self.master, self.video]:
+        for proc in [self.bridge, self.rviz, self.master, self.video, self.led]:
             if proc is not None and proc.poll() is None:
                 proc.terminate()
         event.accept()

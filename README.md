@@ -1,5 +1,23 @@
 # Raspberry Pi camera + IMU VIO
 
+## Fast start — December 14, 2026
+
+New settings `supervised-downward-v2` start the filter from an IMU-measured rest plus
+lidar-scaled image flow and fuse that flow as a horizontal measurement. On the three
+recorded December 10 takes, valid poses went from 0 / 69 / 0 % to 86 / 89 / 96 %, with
+the first valid pose 0.25–0.85 s after the camera and lidar see the floor. Replay
+evidence only: **no live run, flight or independent accuracy check yet**, and the app
+still uses v1 until v2 is reviewed. See [fast start notes](docs/FAST_START.md).
+
+## Downward range finder integration — December 4, 2026
+
+A downward TFmini-S on `/dev/ttyAMA0` (~98 Hz) is recorded and fused as a
+range-to-floor EKF update. It constrains height/vertical scale only, not horizontal
+drift. The native app enables it automatically (`VIO_NO_RANGE_FINDER=1` disables).
+Mounting offsets are **nominal, unmeasured**, and no physical fusion result exists
+yet. Without range input the estimator is byte-identical to before.
+See [range finder notes](docs/RANGE_FINDER.md).
+
 ## Current hardware status — October 4, 2026
 
 The new screw-fixed three-pin enclosure has a fresh **provisional** camera/IMU

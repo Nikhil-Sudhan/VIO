@@ -9,6 +9,7 @@ All fields are little endian. The stream starts with eight bytes `PIVIO001`. Eve
 | 1, IMU | Six float64 values: gyro XYZ in rad/s, acceleration XYZ in m/s² including gravity. |
 | 2, camera | Width and height as uint32, then exactly width×height bytes of grayscale pixels. |
 | 3, normal end | Empty payload; all header fields except kind must be zero. Disconnect without END is an error. |
+| 4, range (PIVIO002 only) | Four float64: range m, strength, temperature °C, direct-timestamp flag. Timestamp = UART transmit start. Requires `vio_stream ... [range_finder.yaml]`; see RANGE_FINDER.md. |
 
 The adapter checks message size, finite IMU values, sensor sequence/time order, and calibrated image geometry. It retains at most eight pending camera frames and waits for an IMU sample at least 10 ms past the current camera-to-IMU corrected time. Excess queue growth, incomplete IMU tail, input disconnection and nonfinite state cause failure. In live mode, one second of input inactivity or data age also causes failure; downstream navigation consumers must independently reject stale outputs. Pose rows are written only for initialized states updated to the current camera time. These conditions alone do not prove tracking quality or accuracy.
 

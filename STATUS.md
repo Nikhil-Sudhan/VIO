@@ -653,3 +653,40 @@ updated recovery instructions. Large raw bags and transient logs stay local.
 Drone use remains a future integration: this build has no autopilot odometry
 interface, static recovery creates a new origin, and calibration/flight dynamics
 are unvalidated. It estimates local pose, not georeferenced coordinates.
+
+## Downward range finder (TFmini-S) fusion — 2026-12-04
+
+User request: build the lidar-aided module. User stated: TFmini-S/Plus, pointing
+downward; goal is lidar-aided VIO in the existing pipeline (handheld).
+Found on /dev/ttyAMA0 115200 (Benewake 9-byte frames), 98.1 Hz, 0 checksum errors;
+readings 2-3 cm during this session (obstructed / below minimum).
+Added tools/rangefinder.py, adapter/range_update.h (plane-height state, exact
+JPL Jacobians, 99% chi2 gate, surface re-initialization), PIVIO002 kind 4,
+record.py --range-finder/--range-config, replay ranges.csv, native app launch.
+Regression: three replays byte-identical without range. Tests: C++ range +
+health; Python 57 pass. Live 12 s transport check sent 1178 range samples, but
+the estimator could not initialize (9 features < 15; scene). Synthetic, circular
+room2 fixture: 1247 updates, 2 expected surface changes, residual RMS = injected
+2 cm; one ZUPT-threshold loss traced to horizontal divergence. NOT accuracy evidence.
+Pending: measured lidar offset, physical upright take with known height change,
+time offset. Details docs/RANGE_FINDER.md, evidence/rangefinder-20261204/.
+
+## Fast start and flow/range aiding — 2026-12-14
+
+User request: demo-ready, fastest accurate initialization, tune on existing data.
+Cause of slow starts in the 2026-12-10 takes (replayed, reproduced): static init needs
+image tracks, lens is blind on the floor; in the air it needed <1.5 px for 1.5 s; blind
+start from the floor diverged on scale; hover was discarded by the depth timer.
+Added adapter/fast_init.h (IMU rest detector), adapter/flow_init.h (gyro-carried
+orientation, range-scaled image flow), start_with_state in PiVioManager, flow
+displacement EKF update and logs in supervised_vio.h, config keys fast_static_init and
+flow_range_update, tests/test_fast_init.cpp, --ranges in tools/stream_reference.py.
+New settings folder supervised-downward-v2 (same imu/imucam as v1).
+Replay results: valid poses 0/69/0 % -> 86/89/96 %; first valid pose 0.25-0.85 s after
+camera+lidar see the floor; cold hand-held start 0.75-0.85 s. 107 m walk: path length
+old 107.9 m vs new 106.6 m. Paced vio_stream check passes. ctest 3/3.
+NOT done: live hardware run with v2, flight, independent accuracy. v2 has no
+review.json yet, so the calibration guard refuses it and the native app still starts
+v1; app default and status texts are unchanged. Details docs/FAST_START.md,
+evidence/fast-start-20261214/summary.json. Working replays: data/fastinit-20261214/.
+Nothing committed.

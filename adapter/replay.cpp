@@ -44,9 +44,10 @@ double finite_number(const std::string &s) {
   return v;
 }
 int main(int argc, char **argv) try {
-  if (argc!=6) {
-    std::cerr << "Usage: vio_replay config.yaml images.csv imu.csv output_dir max_frames(0=all)\n"
-              << "images: #t_ns,path0[,path1]; imu: #t_ns,wx,wy,wz,ax,ay,az (SI, gravity retained)\n";
+  if (argc!=6 && argc!=8) {
+    std::cerr << "Usage: vio_replay config.yaml images.csv imu.csv output_dir max_frames(0=all) [ranges.csv range_finder.yaml]\n"
+              << "images: #t_ns,path0[,path1]; imu: #t_ns,wx,wy,wz,ax,ay,az (SI, gravity retained)\n"
+              << "ranges: #t_ns,range_m,strength,temperature_c,direct (t_ns = UART transmit start, host clock)\n";
     return 2;
   }
   auto parser=std::make_shared<ov_core::YamlParser>(argv[1]);
@@ -62,12 +63,17 @@ int main(int argc, char **argv) try {
   int aprilgrid_corners=4;bool tag_zupt=false;
   parser->parse_config("aprilgrid_corners_per_tag",aprilgrid_corners,false);
   parser->parse_config("aprilgrid_zupt_veto",tag_zupt,false);
+  bool fast_static_init=false;
+  parser->parse_config("fast_static_init",fast_static_init,false);
+  bool flow_range_update=false;
+  parser->parse_config("flow_range_update",flow_range_update,false);
   options.use_multi_threading_pubs=false;
   options.use_multi_threading_subs=false;
   if (!parser->successful()) throw std::runtime_error("Incomplete estimator configuration");
   const size_t cameras=options.state_options.num_cameras;
   if (cameras<1 || cameras>2) throw std::runtime_error("Adapter supports one or two cameras");
   auto frames=read_csv(argv[2],cameras+1), imu=read_csv(argv[3],7);
+  std::vector<Row> ranges;if(argc==8) ranges=read_csv(argv[6],5);
   const int64_t origin=std::min(frames.front().ns,imu.front().ns);
   auto seconds=[origin](int64_t ns) { return double(ns-origin)*1e-9; };
   const std::filesystem::path output(argv[4]);
@@ -88,6 +94,10 @@ int main(int argc, char **argv) try {
   manifest << "aprilgrid_features=" << aprilgrid << '\n';
   manifest<<"aprilgrid_corners_per_tag="<<aprilgrid_corners<<"\naprilgrid_zupt_veto="<<tag_zupt<<'\n';
   SupervisedVio<DiagnosticVioManager> estimator(options,aprilgrid,aprilgrid_corners,tag_zupt,supervised,output);
+  if(argc==8) {estimator.configure_range(RangeConfig::load(argv[7]));manifest<<"ranges="<<argv[6]<<'\n';}
+  estimator.configure_fast_init(fast_static_init,flow_range_update);
+  manifest<<"fast_static_init="<<fast_static_init<<"\nflow_range_update="<<flow_range_update<<'\n';
+  size_t range_index=0;
   manifest<<"tracking_supervisor="<<supervised<<"\nposes_csv=raw diagnostics; see tracking.csv and valid-poses.csv for validity and independent epochs\n";
   const bool diagnostics=std::getenv("VIO_DIAGNOSTICS")!=nullptr;
   const char *cadence=std::getenv("VIO_DIAGNOSTICS_EVERY");
@@ -112,6 +122,12 @@ int main(int argc, char **argv) try {
       ov_core::ImuData m; m.timestamp=seconds(imu[index].ns);
       for(int j=0;j<3;++j) { m.wm(j)=finite_number(imu[index].fields[j+1]); m.am(j)=finite_number(imu[index].fields[j+4]); }
       estimator.feed_measurement_imu(m); ++index;
+    }
+    // Same causal bound as IMU: range samples up to the IMU feed horizon.
+    while (range_index<ranges.size() && seconds(ranges[range_index].ns)<=required+0.02) {
+      const auto &f=ranges[range_index].fields;RangeSample r;r.t=seconds(ranges[range_index].ns);
+      r.range=std::stod(f[1]);r.strength=std::stod(f[2]);r.temperature=std::stod(f[3]);r.direct=std::stoi(f[4])!=0;
+      estimator.feed_measurement_range(r);++range_index;
     }
     ov_core::CameraData camera; camera.timestamp=t;
     for(size_t c=0;c<cameras;++c) {
@@ -146,6 +162,7 @@ int main(int argc, char **argv) try {
     }
     if (k%100==0) std::cerr << "frames=" << processed << " states=" << states << " t=" << t << '\n';
   }
+  estimator.range.summary(manifest);
   manifest << "processed_frames=" << processed << "\noutput_states=" << states
            << "\nwall_seconds=" << std::chrono::duration<double>(Clock::now()-start).count() << '\n';
   estimator.finish();

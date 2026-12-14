@@ -31,12 +31,15 @@ uint64_t boot_ns() {
   if (clock_gettime(CLOCK_BOOTTIME,&t)) throw std::runtime_error("Cannot read BOOTTIME");
   return uint64_t(t.tv_sec)*1000000000ULL+t.tv_nsec;
 }
+// Live streams must never stall for more than 1 s once data flows. Before the
+// first packet the sensors may still be starting, so a longer wait is allowed.
+int live_timeout_ms=1000;
 void read_exact(void *dest,size_t n) {
   auto *p=static_cast<unsigned char *>(dest);
   while(n) {
     if (live_mode) {
       pollfd item{STDIN_FILENO,POLLIN,0};
-      const int ready=poll(&item,1,1000);
+      const int ready=poll(&item,1,live_timeout_ms);
       if (ready<=0) throw std::runtime_error("Live input stalled or poll interrupted; output is stale");
     }
     const ssize_t got=read(STDIN_FILENO,p,n);
@@ -72,8 +75,8 @@ public:
 };
 
 int main(int argc,char **argv) try {
-  if(argc!=4 || (std::string(argv[3])!="reference" && std::string(argv[3])!="live")) {
-    std::cerr<<"Usage: vio_stream config.yaml NEW_output_directory reference|live < binary_input\n";return 2;
+  if((argc!=4 && argc!=5) || (std::string(argv[3])!="reference" && std::string(argv[3])!="live")) {
+    std::cerr<<"Usage: vio_stream config.yaml NEW_output_directory reference|live [range_finder.yaml] < binary_input\n";return 2;
   }
   live_mode=std::string(argv[3])=="live";
   auto parser=std::make_shared<ov_core::YamlParser>(argv[1]);
@@ -88,6 +91,10 @@ int main(int argc,char **argv) try {
   int aprilgrid_corners=4;bool tag_zupt=false;
   parser->parse_config("aprilgrid_corners_per_tag",aprilgrid_corners,false);
   parser->parse_config("aprilgrid_zupt_veto",tag_zupt,false);
+  bool fast_static_init=false;
+  parser->parse_config("fast_static_init",fast_static_init,false);
+  bool flow_range_update=false;
+  parser->parse_config("flow_range_update",flow_range_update,false);
   options.use_multi_threading_pubs=false;options.use_multi_threading_subs=false;
   if(!parser->successful() || options.state_options.num_cameras!=1)
     throw std::runtime_error("Complete monocular calibration is required");
@@ -110,14 +117,31 @@ int main(int argc,char **argv) try {
   manifest<<"aprilgrid_features="<<aprilgrid<<'\n';
   manifest<<"aprilgrid_corners_per_tag="<<aprilgrid_corners<<"\naprilgrid_zupt_veto="<<tag_zupt<<'\n';
   SupervisedVio<DisplayVioManager> estimator(options,aprilgrid,aprilgrid_corners,tag_zupt,supervised,output);
+  const bool range_configured=argc==5;
+  if(range_configured) estimator.configure_range(RangeConfig::load(argv[4]));
+  estimator.configure_fast_init(fast_static_init,flow_range_update);
+  manifest<<"fast_static_init="<<fast_static_init<<"\nflow_range_update="<<flow_range_update<<'\n';
   manifest<<"tracking_supervisor="<<supervised<<"\nposes_csv=raw diagnostics; see tracking.csv and valid-poses.csv for validity and independent epochs\n";
   // Optional native RViz bridge. These are actual OpenVINS tracks and landmarks,
   // never reconstructed from a plotted path or generated for presentation.
   const bool display=std::getenv("VIO_NATIVE_DISPLAY")!=nullptr;
+  // Startup handshake: the estimator is fully constructed before any sensor
+  // starts, so the first live packet is never judged stale because of a slow
+  // (cold-cache) startup. The bridge waits for this byte before starting sensors.
+  if(live_mode) live_timeout_ms=30000;
   std::array<unsigned char,8> magic{};read_exact(magic.data(),magic.size());
-  if(std::memcmp(magic.data(),"PIVIO001",8)) throw std::runtime_error("Wrong protocol magic/version");
-  uint64_t origin=0,last_imu=0,last_frame=0,last_frame_seq=0,last_imu_seq=0,states=0,processed=0;
-  bool have_origin=false,have_imu=false,have_frame=false;
+  if(const char *ready_fd=std::getenv("VIO_READY_FD")) {
+    const int fd=std::atoi(ready_fd);
+    if(fd<=2 || write(fd,"R",1)!=1) throw std::runtime_error("Cannot signal estimator readiness");
+    close(fd);
+  }
+  // PIVIO002 adds kind 4 (range finder); PIVIO001 input is unchanged.
+  const bool v2=!std::memcmp(magic.data(),"PIVIO002",8);
+  if(!v2 && std::memcmp(magic.data(),"PIVIO001",8)) throw std::runtime_error("Wrong protocol magic/version");
+  if(v2 && !range_configured) throw std::runtime_error("PIVIO002 range input requires a range finder config");
+  manifest<<"protocol_received="<<(v2?"PIVIO002":"PIVIO001")<<'\n';
+  uint64_t origin=0,last_imu=0,last_frame=0,last_frame_seq=0,last_imu_seq=0,last_range=0,last_range_seq=0,states=0,processed=0;
+  bool have_origin=false,have_imu=false,have_frame=false,have_range=false;
   size_t max_pending=0;std::deque<Frame> frames;
   const auto begun=Clock::now();
   auto seconds=[&](uint64_t ns) {return double(int64_t(ns)-int64_t(origin))*1e-9;};
@@ -172,6 +196,12 @@ int main(int argc,char **argv) try {
             <<",\"tracking_state\":\""<<estimator.health.state<<"\",\"pose_valid\":"<<(estimator.health.valid?"true":"false")
             <<",\"reset_epoch\":"<<estimator.epoch<<",\"accepted_visual_features\":"<<estimator->accepted_visual_features()
             <<",\"tracking_reason\":\""<<estimator.health.reason<<"\""
+            <<",\"range_status\":\""<<estimator.range.last.status<<"\"";
+        auto json_number=[&](const char *name,double value) {snap<<",\""<<name<<"\":";if(std::isfinite(value)) snap<<value; else snap<<"null";};
+        json_number("range_m",estimator.range.last.range);
+        json_number("range_height_above_surface_m",estimator.range.last.height);
+        json_number("range_residual_m",estimator.range.last.residual);
+        snap
             <<",\"depth_motion_s\":"<<estimator.health.moving_time<<",\"depth_motion_limit_s\":"<<estimator.health.max_depth_motion
             <<",\"zero_velocity_update\":"<<(stationary_update?"true":"false")
             <<",\"image_mean_luma\":"<<luma_mean[0]<<",\"image_std_luma\":"<<luma_std[0]
@@ -208,13 +238,14 @@ int main(int argc,char **argv) try {
   while(true) {
     const auto read_started=Clock::now();
     std::array<unsigned char,29> h{};read_exact(h.data(),h.size());
+    live_timeout_ms=1000;  // first header arrived: normal 1 s stall limit from now on
     const unsigned char kind=h[0];const uint64_t ns=u64(h.data()+1),receipt=u64(h.data()+9),seq=u64(h.data()+17);
     const uint64_t length=u64(h.data()+25,4);
     if(kind==3) {
       if(ns || receipt || seq || length) throw std::runtime_error("Invalid END record");
       process();if(!frames.empty()) throw std::runtime_error("Missing IMU tail for pending cameras");break;
     }
-    if(kind!=1 && kind!=2) throw std::runtime_error("Unknown input message type");
+    if(kind!=1 && kind!=2 && !(v2 && kind==4)) throw std::runtime_error("Unknown input message type");
     if(ns>uint64_t(INT64_MAX) || !ns || length>4000000) throw std::runtime_error("Invalid timestamp/oversized input");
     if(!have_origin) {origin=ns;have_origin=true;manifest<<"origin_ns="<<origin<<'\n';}
     if(live_mode) {
@@ -229,7 +260,16 @@ int main(int argc,char **argv) try {
     }
     std::vector<unsigned char> payload(length);read_exact(payload.data(),length);
     const auto feed_started=Clock::now();
-    if(kind==1) {
+    if(kind==4) {
+      if(length!=32 || (have_range && (ns<=last_range || seq<=last_range_seq)))
+        throw std::runtime_error("Invalid range payload/time/sequence");
+      // Range values are read without the IMU finite check: invalid device codes
+      // arrive as ordinary numbers and are rejected by the range updater.
+      RangeSample r;r.t=seconds(ns);
+      double values[4];for(int j=0;j<4;++j) std::memcpy(&values[j],payload.data()+8*j,8);
+      r.range=values[0];r.strength=values[1];r.temperature=values[2];r.direct=values[3]!=0;
+      estimator.feed_measurement_range(r);last_range=ns;last_range_seq=seq;have_range=true;
+    } else if(kind==1) {
       if(length!=48 || (have_imu && (ns<=last_imu || seq!=last_imu_seq+1)))
         throw std::runtime_error("Invalid IMU payload/time/sequence");
       ov_core::ImuData m;m.timestamp=seconds(ns);
@@ -260,6 +300,7 @@ int main(int argc,char **argv) try {
       if(kind==2 && seq%20==0) intake.flush();
     }
   }
+  estimator.range.summary(manifest);
   manifest<<"processed_frames="<<processed<<"\noutput_states="<<states<<"\nmax_pending_frames="<<max_pending
     <<"\nwall_seconds="<<std::chrono::duration<double>(Clock::now()-begun).count()<<"\ntransport_completed=true\n";
   manifest.flush();

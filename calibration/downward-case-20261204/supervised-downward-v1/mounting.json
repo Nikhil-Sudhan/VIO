@@ -1,0 +1,74 @@
+{
+  "mounting_id": "downward-camera-lidar-case-20261204",
+  "status": "NEW CASE. No camera-IMU calibration yet. The 2026-10-04 calibration (camera forward along IMU +Y) does NOT apply.",
+  "user_stated_2026_12_04": {
+    "camera": "faces down",
+    "lidar": "TFmini-S, faces down",
+    "imu": "centre of case",
+    "imu_positive_x": "forward",
+    "imu_positive_y": "toward the lidar (left when looking forward)",
+    "lidar_position": "+Y side of IMU",
+    "camera_position": "-Y side of IMU (opposite the lidar)",
+    "offsets_mm": {
+      "method": "user-measured edge gaps from IMU board + published board half-widths; X=0, Z=0 stated by user",
+      "lidar_gap_mm": 4.01,
+      "camera_gap_mm": 1.99,
+      "lidar_centre_mm": [
+        0,
+        20.4,
+        null
+      ],
+      "camera_lens_centre_mm": [
+        0,
+        -23.4,
+        null
+      ]
+    }
+  },
+  "measured_by_software_2026_12_04": {
+    "imu_down_direction_in_imu": [
+      -0.012,
+      -0.009,
+      -1.0
+    ],
+    "imu_z_from_vertical_deg": 0.8,
+    "note": "Static reading while resting at the table edge; confirms +Z up, consistent with X forward / Y left.",
+    "camera_view": "floor seen from above (speckled floor, good texture)",
+    "lidar_range_cm": 58
+  },
+  "unknown": [
+    "camera image orientation about the vertical axis (the Kalibr fit will estimate the full rotation)",
+    "camera and lidar offsets in mm",
+    "printed target scale"
+  ],
+  "cad_cross_check": {
+    "v6-flight": {
+      "lidar_mm": [
+        0,
+        18.89
+      ],
+      "camera_mm": [
+        0,
+        -23.19
+      ],
+      "imu_chip_z_mm": 6.0,
+      "lens_and_lidar_window_z_mm": 2.0
+    },
+    "v4-snap-lid": {
+      "lidar_mm": [
+        0,
+        19.61
+      ],
+      "camera_mm": [
+        0,
+        -22.89
+      ]
+    },
+    "printed_version": "v6-flight (user confirmed 2026-12-04)"
+  },
+  "target": {
+    "file": "calibration/downward-case-20261204/target-MEASURED-A4.yaml",
+    "tag_size_mm_user_measured": 20.0
+  },
+  "camera_module": "same IMX219 module and lens as 2026-10-04, focus untouched (user confirmed); reuse lens intrinsics"
+}

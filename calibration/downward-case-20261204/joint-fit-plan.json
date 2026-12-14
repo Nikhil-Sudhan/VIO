@@ -1,0 +1,30 @@
+{
+  "scope": "Joint camera-IMU fit plan for the downward v6-flight case; candidates only",
+  "session": "/home/pluto/vio-project/data/downward-case-20261204/calibration-motion/20261204_153617_l259x_h4",
+  "bag": "data/downward-case-20261204/motion2.bag",
+  "bag_camera_origin_offset_s": 2.058459161,
+  "windows_camera_relative_s": {
+    "A": [
+      20,
+      100
+    ],
+    "B": [
+      100,
+      180
+    ]
+  },
+  "windows_bag_relative_s": {
+    "A": [
+      22.058459161,
+      102.058459161
+    ],
+    "B": [
+      102.058459161,
+      182.058459161
+    ]
+  },
+  "excluded": "180-220 s (grid mostly out of view)",
+  "camera_intrinsics": "calibration/new-case-20261004/camera-intrinsics-provisional.yaml (same module, focus untouched; 36/36 tags at 0.2-0.6 px with these intrinsics)",
+  "noise": "calibration/new-case-20261004/joint-fit-a/noise-input.yaml (same weights as Oct joint fits)",
+  "target": "calibration/downward-case-20261204/target-MEASURED-A4.yaml (tag 20 mm user-measured)"
+}

@@ -11,7 +11,7 @@ from unittest.mock import patch
 import numpy as np
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]/'tools'))
 from live_bridge import LiveBridge
-from stream_protocol import MAGIC,HEADER,IMU
+from stream_protocol import MAGIC,MAGIC_RANGE,HEADER,IMU
 from test_fifo_decode import slot,batch
 
 
@@ -19,8 +19,22 @@ class KeepBytes(io.BytesIO):
     def close(self):self.flush()
 
 
+def signal_ready(kwargs):
+    # The real estimator writes one 'R' byte on VIO_READY_FD once constructed.
+    import os
+    fd=int(kwargs['env']['VIO_READY_FD']);assert fd in kwargs['pass_fds']
+    os.write(fd,b'R')
+
+
+class FailAfterMagic(io.BytesIO):
+    # Accepts the startup magic, then behaves like a pipe to a dead estimator.
+    def write(self,data):
+        if self.tell()==0 and data in (MAGIC,MAGIC_RANGE):return super().write(data)
+        raise BrokenPipeError('estimator exited')
+
+
 class Sink:
-    def __init__(self,*args,**kwargs):self.stdin=KeepBytes();self.returncode=None
+    def __init__(self,*args,**kwargs):self.stdin=KeepBytes();self.returncode=None;signal_ready(kwargs)
     def wait(self,timeout=None):self.returncode=0;return 0
     def poll(self):return self.returncode
     def terminate(self):self.returncode=-15
@@ -29,12 +43,10 @@ class Sink:
 
 class BridgeTests(unittest.TestCase):
     def test_ram_outputs_survive_estimator_failure_on_disk(self):
-        class BrokenInput(io.BytesIO):
-            def write(self,data):raise BrokenPipeError('estimator exited')
         class FailedSink(Sink):
             def __init__(self,*args,**kwargs):
                 super().__init__(*args,**kwargs)
-                self.stdin=BrokenInput();self.returncode=17
+                self.stdin=FailAfterMagic();self.returncode=17
                 output=Path(args[0][2]);output.mkdir()
                 (output/'poses.csv').write_text('original saved estimator output\n')
                 kwargs['stdout'].write(b'ERROR: recorded failure\n');kwargs['stdout'].flush()
@@ -58,12 +70,10 @@ class BridgeTests(unittest.TestCase):
         self.assertTrue(result['derived_output_persisted'])
 
     def test_estimator_failure_preserves_reason_and_exit_code(self):
-        class BrokenInput(io.BytesIO):
-            def write(self,data):raise BrokenPipeError('estimator exited')
         class FailedSink(Sink):
             def __init__(self,*args,**kwargs):
                 super().__init__(*args,**kwargs)
-                self.stdin=BrokenInput();self.returncode=17
+                self.stdin=FailAfterMagic();self.returncode=17
                 kwargs['stdout'].write(b'ERROR: example estimator covariance failure\n')
                 kwargs['stdout'].flush()
             def wait(self,timeout=None):return self.returncode
@@ -110,12 +120,43 @@ class BridgeTests(unittest.TestCase):
                 self.assertAlmostEqual(values[5],8192*9.80665*.000122)
             self.assertEqual(count,result['imu_sent'])
 
-    def test_short_stream_does_not_launch_estimator(self):
+    def test_short_stream_reports_no_imu_and_stops(self):
         errors=[];stop=threading.Event()
-        with tempfile.TemporaryDirectory() as folder,patch('live_bridge.subprocess.Popen') as launch:
+        with tempfile.TemporaryDirectory() as folder,patch('live_bridge.subprocess.Popen',Sink):
             bridge=LiveBridge('unused.yaml',folder,stop,errors);bridge.close()
-            launch.assert_not_called()
         self.assertTrue(stop.is_set());self.assertTrue(any('No usable IMU' in e for e in errors))
 
+    def test_estimator_started_and_ready_before_any_sensor_data(self):
+        # Regression for 2026-12-08 runs 172454/174459: the estimator used to be
+        # launched on the first IMU sample, and cold-cache startup (>1 s) made
+        # that sample stale. It must now be running and ready at construction.
+        launched=[]
+        class Recording(Sink):
+            def __init__(self,*args,**kwargs):launched.append(kwargs);super().__init__(*args,**kwargs)
+        errors=[];stop=threading.Event()
+        with tempfile.TemporaryDirectory() as folder,patch('live_bridge.subprocess.Popen',Recording):
+            bridge=LiveBridge('unused.yaml',folder,stop,errors)
+            self.assertEqual(len(launched),1)
+            self.assertEqual(bridge.child.stdin.getvalue(),MAGIC)
+            self.assertIsNotNone(bridge.report['estimator_ready_s'])
+            bridge.close()
+
+    def test_estimator_exit_during_startup_fails_before_sensors(self):
+        class DiesAtStartup(Sink):
+            def __init__(self,*args,**kwargs):self.stdin=KeepBytes();self.returncode=3
+        with tempfile.TemporaryDirectory() as folder,patch('live_bridge.subprocess.Popen',DiesAtStartup):
+            with self.assertRaisesRegex(RuntimeError,'exited during startup'):
+                LiveBridge('unused.yaml',folder,threading.Event(),[])
+
+    def test_estimator_never_ready_times_out_and_is_killed(self):
+        hung=[]
+        class Hangs(Sink):
+            def __init__(self,*args,**kwargs):self.stdin=KeepBytes();self.returncode=None;self.killed=False;hung.append(self)
+            def kill(self):self.killed=True;super().kill()
+        with tempfile.TemporaryDirectory() as folder,patch('live_bridge.subprocess.Popen',Hangs), \
+                patch.object(LiveBridge.start_estimator,'__defaults__',(0.2,)):
+            with self.assertRaisesRegex(RuntimeError,'not ready'):
+                LiveBridge('unused.yaml',folder,threading.Event(),[])
+        self.assertTrue(hung[0].killed)
 
 if __name__=='__main__':unittest.main()

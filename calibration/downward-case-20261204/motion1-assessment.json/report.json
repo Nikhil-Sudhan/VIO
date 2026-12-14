@@ -1,0 +1,72 @@
+{
+  "scope": "Motion/target visibility preflight only; not an accepted joint calibration",
+  "session": "/home/pluto/vio-project/data/downward-case-20261204/calibration-motion/20261204_152906__zhzdbhj",
+  "camera_sha256": "8823b4e213c7b1a4663db663d1b24c3841f62d37a573f2becd4b5d8150edd505",
+  "target_sha256": "4417f3c35c87db3f6aa7fe4da58eec8cc502b78ccb3a3d5a0006f8b7737f7c0f",
+  "source_analysis_sha256": "200ec83e90f8817c5266703698c5afae14ba5bb58b5c6237b0bc99901fc6f5c2",
+  "opencv_version": "4.10.0",
+  "detector_backend": "kalibr",
+  "frame_stride": 2,
+  "origin_camera_ns": 8432167312000,
+  "exposure_change_review": null,
+  "pose_convention": "R and t transform fixed target coordinates to camera optical coordinates",
+  "caveats": [
+    "PnP moving poses inherit rolling-shutter distortion and corner noise.",
+    "Gyro covariance only screens for excitation; full calibration observability remains to be evaluated.",
+    "Timestamps remain separate clock-mapped observations; no synchronization is asserted."
+  ],
+  "windows": [
+    {
+      "start_s": 0.0,
+      "end_s": 20.0,
+      "frames_checked": 200,
+      "target_poses": 200,
+      "target_pose_fraction": 1.0,
+      "reprojection_rms_p50_p95_px": [
+        0.3178331255912781,
+        0.45723721534013745
+      ],
+      "gyro_covariance_eigenvalues_rad2_s2": [
+        0.008053654388652529,
+        0.009566493860680926,
+        0.019193039807512274
+      ],
+      "gyro_axis_std_rad_s": [
+        0.09820827287509938,
+        0.13732186155802686,
+        0.09111537254798262
+      ],
+      "accel_axis_std_m_s2": [
+        0.28112034358863436,
+        0.36924149477489426,
+        1.440654307973815
+      ]
+    },
+    {
+      "start_s": 20.0,
+      "end_s": 39.953438000000006,
+      "frames_checked": 200,
+      "target_poses": 200,
+      "target_pose_fraction": 1.0,
+      "reprojection_rms_p50_p95_px": [
+        0.4013558030128479,
+        0.4836385414004325
+      ],
+      "gyro_covariance_eigenvalues_rad2_s2": [
+        0.0022595307235501023,
+        0.005868703877113204,
+        0.008050352416250897
+      ],
+      "gyro_axis_std_rad_s": [
+        0.06768890789604455,
+        0.0865326781548935,
+        0.0640696593224103
+      ],
+      "accel_axis_std_m_s2": [
+        0.24535090106517163,
+        0.2185663917797556,
+        0.3606346106642223
+      ]
+    }
+  ]
+}

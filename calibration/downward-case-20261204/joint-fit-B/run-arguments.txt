@@ -1,0 +1,6 @@
+Actual bag interval: 102.058459161 to 182.058459161 seconds
+Maximum feature extraction rate: 10 Hz
+Source bag: /home/pluto/vio-project/data/downward-case-20261204/motion2.bag
+Camera input: /home/pluto/vio-project/calibration/new-case-20261004/camera-intrinsics-provisional.yaml
+Target input: /home/pluto/vio-project/calibration/downward-case-20261204/target-MEASURED-A4.yaml
+Noise input: /home/pluto/vio-project/calibration/new-case-20261004/joint-fit-a/noise-input.yaml

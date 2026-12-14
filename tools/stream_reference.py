@@ -6,7 +6,7 @@ import sys
 import time
 from pathlib import Path
 import cv2
-from stream_protocol import MAGIC, imu_packet, camera_packet, end_packet
+from stream_protocol import MAGIC, MAGIC_RANGE, imu_packet, camera_packet, range_packet, end_packet
 
 
 def rows(path):
@@ -20,6 +20,7 @@ def main():
     p=argparse.ArgumentParser(description=__doc__)
     p.add_argument('images',type=Path);p.add_argument('imu',type=Path)
     p.add_argument('--max-frames',type=int,default=0)
+    p.add_argument('--ranges',type=Path,help='ranges.csv from prepare_hardware_replay.py; sends PIVIO002 with kind 4 records')
     p.add_argument('--pace',action='store_true',help='Deliver according to recorded times plus a simulated 30 ms camera receipt delay')
     a=p.parse_args()
     images=rows(a.images);imu=rows(a.imu)
@@ -33,14 +34,17 @@ def main():
     tail=int(selected[-1][1][0])+100_000_000
     events=[(int(r[0]),1,i,r) for i,r in enumerate(imu) if int(r[0])<=tail]
     events.extend((int(r[0])+30_000_000,2,i,r) for i,r in selected)
+    if a.ranges:
+        events.extend((int(r[0]),4,i,r) for i,r in enumerate(rows(a.ranges)) if int(r[0])<=tail)
     events.sort(key=lambda e:(e[0],e[1]))
-    out=sys.stdout.buffer;out.write(MAGIC);start=time.monotonic_ns();origin=events[0][0]
+    out=sys.stdout.buffer;out.write(MAGIC_RANGE if a.ranges else MAGIC);start=time.monotonic_ns();origin=events[0][0]
     for arrival,kind,index,r in events:
         if a.pace:
             delay=(start+arrival-origin-time.monotonic_ns())*1e-9
             if delay>0: time.sleep(delay)
         ns=int(r[0])
         if kind==1: packet=imu_packet(ns,0,index,list(map(float,r[1:])))
+        elif kind==4: packet=range_packet(ns,0,index+1,float(r[1]),float(r[2]),float(r[3]),int(r[4])!=0)
         else:
             pixels=cv2.imread(r[1],cv2.IMREAD_UNCHANGED)
             if pixels is None: raise ValueError(f'Cannot read {r[1]}')

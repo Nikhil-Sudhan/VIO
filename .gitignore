@@ -12,3 +12,5 @@ __pycache__/
 /calibration/new-case-20261004/**/*.bag
 /calibration/new-case-20261004/**/kalibr.log
 /calibration/new-case-20261004/active-room-test.json
+/calibration/downward-case-20261204/**/*.bag
+/calibration/downward-case-20261204/**/kalibr.log

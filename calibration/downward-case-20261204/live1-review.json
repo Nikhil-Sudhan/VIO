@@ -1,0 +1,136 @@
+{
+  "scope": "Physical live-stream software evidence. Health gates alone do not validate moving accuracy or mapping.",
+  "folder": "/home/pluto/vio-project/data/native-live/20261204_160941_aj63i44a/vio",
+  "processed_frames": 6000,
+  "valid_pose_count": 3238,
+  "segments": [
+    {
+      "epoch": 0,
+      "camera_frames": 174,
+      "valid_pose_count": 0,
+      "states": {
+        "initializing": 55,
+        "initializing_depth": 79,
+        "ready": 39,
+        "lost": 1
+      },
+      "lost_events": [
+        {
+          "reset_epoch": "0",
+          "event": "lost",
+          "t_rel_s": "9.0942899360000009",
+          "reason": "depth_initialization_timeout"
+        }
+      ],
+      "persistent_landmarks": 0
+    },
+    {
+      "epoch": 1,
+      "camera_frames": 421,
+      "valid_pose_count": 0,
+      "states": {
+        "initializing": 238,
+        "initializing_depth": 79,
+        "ready": 103,
+        "lost": 1
+      },
+      "lost_events": [
+        {
+          "reset_epoch": "1",
+          "event": "lost",
+          "t_rel_s": "30.146198936000001",
+          "reason": "depth_initialization_timeout"
+        }
+      ],
+      "persistent_landmarks": 0
+    },
+    {
+      "epoch": 2,
+      "camera_frames": 1827,
+      "valid_pose_count": 0,
+      "states": {
+        "initializing": 1379,
+        "initializing_depth": 79,
+        "ready": 368,
+        "lost": 1
+      },
+      "lost_events": [
+        {
+          "reset_epoch": "2",
+          "event": "lost",
+          "t_rel_s": "121.50448693600001",
+          "reason": "depth_initialization_timeout"
+        }
+      ],
+      "persistent_landmarks": 0
+    },
+    {
+      "epoch": 3,
+      "camera_frames": 3412,
+      "valid_pose_count": 3238,
+      "states": {
+        "initializing": 112,
+        "initializing_depth": 17,
+        "ready": 44,
+        "tracking": 3154,
+        "stationary": 84,
+        "lost": 1
+      },
+      "lost_events": [
+        {
+          "reset_epoch": "3",
+          "event": "lost",
+          "t_rel_s": "292.11981093600002",
+          "reason": "visual_corrections_expired"
+        }
+      ],
+      "persistent_landmarks": 1006,
+      "first_valid_time_s": 130.20526493600002,
+      "last_valid_time_s": 292.069806936,
+      "max_position_norm_m": 1.3629619944629041,
+      "final_position_norm_m": 1.2402847712252183,
+      "max_speed_m_s": 0.9282165353193657,
+      "final_speed_m_s": 0.6289317765646263
+    },
+    {
+      "epoch": 4,
+      "camera_frames": 166,
+      "valid_pose_count": 0,
+      "states": {
+        "initializing": 18,
+        "initializing_depth": 1,
+        "ready": 147
+      },
+      "lost_events": [],
+      "persistent_landmarks": 0
+    }
+  ],
+  "lost_events": [
+    {
+      "reset_epoch": "0",
+      "event": "lost",
+      "t_rel_s": "9.0942899360000009",
+      "reason": "depth_initialization_timeout"
+    },
+    {
+      "reset_epoch": "1",
+      "event": "lost",
+      "t_rel_s": "30.146198936000001",
+      "reason": "depth_initialization_timeout"
+    },
+    {
+      "reset_epoch": "2",
+      "event": "lost",
+      "t_rel_s": "121.50448693600001",
+      "reason": "depth_initialization_timeout"
+    },
+    {
+      "reset_epoch": "3",
+      "event": "lost",
+      "t_rel_s": "292.11981093600002",
+      "reason": "visual_corrections_expired"
+    }
+  ],
+  "map_scope": "Sparse local landmarks only. Independent reset frames are not registered; no loop closure.",
+  "navigation_validated": false
+}

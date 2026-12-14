@@ -39,6 +39,8 @@ def main():
     p.add_argument('--experimental-calibration', action='store_true', help='Explicit bounded manual demo using reviewed provisional calibration; NOT navigation validation')
     p.add_argument('--finish-on-usr1', action='store_true', help='SIGUSR1 ends a guided capture normally, with IMU tail')
     p.add_argument('--save-camera-every', type=int, default=1, help='Demo archive stride only; every camera frame still feeds live VIO')
+    p.add_argument('--range-finder', metavar='DEVICE', help='Also record a TFmini-S/Plus UART range finder, e.g. /dev/ttyAMA0 (read only; no commands sent)')
+    p.add_argument('--range-config', type=Path, help='Fuse range finder samples into the live estimator using this mounting/noise config')
     p.add_argument('--no-camera-archive', action='store_true', help='Live demo only: feed every camera frame to VIO without saving raw camera images')
     args = p.parse_args()
     if args.no_camera_archive and (not args.experimental_calibration or not args.estimator_config or args.imu_only):
@@ -57,6 +59,8 @@ def main():
         p.error('ram-estimator-output requires estimator-config')
     if args.ram_recording and (args.seconds > 300 or args.ram_estimator_output):
         p.error('ram-recording is bounded to 300 seconds and already includes estimator output')
+    if args.range_config and (not args.range_finder or not args.estimator_config):
+        p.error('range-config requires range-finder and estimator-config')
     cfg = json.loads(args.config.read_text())
     calibration_review = None
     if args.estimator_config:
@@ -81,6 +85,9 @@ def main():
     finish_requested = threading.Event()
     images = queue.Queue(maxsize=IMAGE_QUEUE_FRAMES)
     raw_records = queue.Queue(maxsize=1024)
+    range_rows = queue.Queue(maxsize=4096)  # ~40 s of 100 Hz frames during a storage stall
+    range_reader = None
+    range_writer_thread = None
     errors, workers = [], []
     status_stop = threading.Event()
     status_worker = None
@@ -100,7 +107,7 @@ def main():
               'boot_id': Path('/proc/sys/kernel/random/boot_id').read_text().strip(),
               'camera_config_sha256': None if args.imu_only else hashlib.sha256(args.config.read_bytes()).hexdigest(),
               'acquisition_source_sha256': {name: hashlib.sha256((ROOT / 'tools' / name).read_bytes()).hexdigest()
-                                           for name in ('record.py', 'recording_storage.py', 'imu_fifo_probe.py', 'live_bridge.py', 'online_imu.py', 'stream_protocol.py', 'calibration_guard.py')},
+                                           for name in ('record.py', 'recording_storage.py', 'imu_fifo_probe.py', 'live_bridge.py', 'online_imu.py', 'stream_protocol.py', 'calibration_guard.py', 'rangefinder.py')},
               'camera_timestamp': 'unmodified SensorTimestamp; not an exposure midpoint',
               'imu_timestamp': 'FIFO hardware ticks and host clock read brackets; mapping is derived separately',
               'clock_start': {'boottime_ns': boot_ns(), 'monotonic_ns': time.monotonic_ns()},
@@ -122,13 +129,18 @@ def main():
         shutil.copytree(args.estimator_config.resolve().parent, folder / 'calibration')
         binary = ROOT / 'build/adapter/vio_stream'
         report['estimator_binary_sha256'] = hashlib.sha256(binary.read_bytes()).hexdigest()
-        for name in ('stream.cpp', 'supervised_vio.h', 'tracking_health.h', 'aprilgrid_tracker.h'):
+        for name in ('stream.cpp', 'supervised_vio.h', 'tracking_health.h', 'aprilgrid_tracker.h', 'range_update.h'):
             shutil.copyfile(ROOT / 'adapter' / name, source_folder / name)
         library = ROOT / 'install/lib/libov_msckf_lib.so'
         with library.open('rb') as lib:
             report['estimator_library_sha256'] = hashlib.file_digest(lib, 'sha256').hexdigest()
         report['estimator_patch_sha256'] = {p.name: hashlib.sha256(p.read_bytes()).hexdigest()
                                             for p in (ROOT/'patches').glob('openvins-*.patch')}
+
+    if args.range_config:
+        shutil.copyfile(args.range_config, folder / 'range-finder.yaml')
+        report['range_config_sha256'] = hashlib.sha256(args.range_config.read_bytes()).hexdigest()
+    report['range_finder_requested'] = args.range_finder
 
     def save_session():
         report['errors'] = errors.copy()
@@ -141,6 +153,8 @@ def main():
             while not status_stop.wait(5):
                 if stream:
                     report['live_transport'] = stream.report.copy()
+                if range_reader:
+                    report['range_finder'] = dict(range_reader.report)
                 if not storage:  # No periodic SD log writes during a RAM take.
                     print(f"{report['frames_enqueued']} images, {report['fifo_words']} FIFO words, queue {images.qsize()}", flush=True)
                 save_session()
@@ -218,6 +232,26 @@ def main():
             errors.append(traceback.format_exc())
             stop.set()
 
+    def range_sink(row):
+        range_rows.put_nowait(row)
+        if stream and capture_enabled.is_set():
+            stream.submit(dict(row, kind='range'))
+
+    def range_writer():
+        from rangefinder import CSV_FIELDS
+        try:
+            with (folder / 'range.csv').open('x', newline='', buffering=65536) as f:
+                writer = csv.DictWriter(f, fieldnames=CSV_FIELDS, extrasaction='ignore')
+                writer.writeheader()
+                while True:
+                    row = range_rows.get()
+                    if row is None:
+                        break
+                    writer.writerow(row)
+        except Exception:
+            errors.append(traceback.format_exc())
+            stop.set()
+
     def image_writer():
         if args.imu_only:
             return
@@ -291,7 +325,8 @@ def main():
             if abs(clocks['boottime_ns'] - clocks['monotonic_ns']) > 1_000_000:
                 raise RuntimeError('Camera/IMU host clock relation is not established after suspend')
             from live_bridge import LiveBridge
-            stream = LiveBridge(args.estimator_config, folder, stop, errors,ram_output=args.ram_estimator_output)
+            stream = LiveBridge(args.estimator_config, folder, stop, errors,ram_output=args.ram_estimator_output,
+                                range_config=args.range_config)
             report['estimator_config'] = str(args.estimator_config.resolve())
             report['estimator_config_sha256'] = hashlib.sha256(args.estimator_config.read_bytes()).hexdigest()
             report['calibration_review'] = calibration_review
@@ -301,6 +336,12 @@ def main():
             workers.append(worker)
         if not imu_ready.wait(5) or errors:
             raise RuntimeError('IMU failed to start')
+        if args.range_finder:
+            from rangefinder import RangeFinderReader
+            range_writer_thread = threading.Thread(target=range_writer, name='range-writer', daemon=True)
+            range_writer_thread.start()
+            range_reader = RangeFinderReader(args.range_finder, range_sink, stop, errors)
+            range_reader.start()
         if not args.imu_only:
             cam = Picamera2()
             capture_controls = dict(cfg['controls'])
@@ -353,6 +394,16 @@ def main():
         # Join the producer before queueing writer sentinels, preserving its tail.
         if workers:
             workers[0].join(timeout=5)
+        if range_reader:
+            report['range_finder'] = range_reader.join()
+        if range_writer_thread:
+            try:
+                range_rows.put(None, timeout=5)
+            except queue.Full:
+                errors.append('range-writer did not drain within 5 seconds')
+            range_writer_thread.join(timeout=10)
+            if range_writer_thread.is_alive():
+                errors.append('Worker still running: range-writer')
         for index, q in ((1, images), (2, raw_records)):
             if len(workers) > index and workers[index].is_alive():
                 try:
@@ -374,7 +425,8 @@ def main():
         save_session()
         if storage:
             try:
-                if any(worker.is_alive() for worker in workers) or (status_worker and status_worker.is_alive()):
+                if any(worker.is_alive() for worker in workers) or (status_worker and status_worker.is_alive()) \
+                        or (range_writer_thread and range_writer_thread.is_alive()):
                     raise RuntimeError('Writers still active; staged data retained, archive not attempted')
                 storage.persist()
             except Exception:

@@ -85,5 +85,7 @@
   },
   "stationary_live_acquisition_validated": true,
   "fresh_moving_live_test_completed": false,
-  "live_moving_test_scope": "None yet with V4. Offline replays only; not independent accuracy validation."
+  "live_moving_test_scope": "None yet with V4. Offline replays only; not independent accuracy validation.",
+  "invalidated": true,
+  "invalidation_reason": "Hardware rebuilt 2026-12-04 into downward camera+lidar case (v6-flight); use calibration/downward-case-20261204/supervised-downward-v1"
 }
