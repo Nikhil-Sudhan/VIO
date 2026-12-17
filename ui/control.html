@@ -1,0 +1,239 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>VIO rig</title>
+<style>
+  :root { --bg:#101418; --card:#1a2027; --line:#2a323c; --text:#e8edf2; --dim:#8a96a3;
+          --ok:#3ecf8e; --warn:#f2b84b; --bad:#ef5b5b; --accent:#4c9aff; }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--bg); color:var(--text);
+         font:16px/1.35 -apple-system, system-ui, "Segoe UI", Roboto, sans-serif;
+         padding:12px 12px calc(12px + env(safe-area-inset-bottom)); }
+  h1 { font-size:18px; margin:0; }
+  header { display:flex; justify-content:space-between; align-items:center; margin-bottom:10px; }
+  .pill { font-size:13px; padding:3px 10px; border-radius:99px; background:var(--line); color:var(--dim); }
+  .pill.ok { background:rgba(62,207,142,.15); color:var(--ok); }
+  .pill.bad { background:rgba(239,91,91,.15); color:var(--bad); }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:12px; padding:12px; margin-bottom:10px; }
+  .big { font-size:34px; font-weight:700; font-variant-numeric:tabular-nums; }
+  .row { display:flex; gap:8px; }
+  button { flex:1; font-size:20px; font-weight:700; padding:18px 0; border:0; border-radius:12px; color:#fff; }
+  button:disabled { opacity:.35; }
+  #start { background:#1f8f5f; }  #stop { background:#c23b3b; }
+  .opts { display:flex; gap:10px; align-items:center; margin-top:10px; color:var(--dim); font-size:15px; }
+  .opts select, .opts input { font-size:16px; background:var(--bg); color:var(--text); border:1px solid var(--line);
+                              border-radius:8px; padding:6px; }
+  .opts input { width:70px; }
+  .grid { display:grid; grid-template-columns:1fr 1fr; gap:8px 14px; }
+  .k { color:var(--dim); font-size:12px; text-transform:uppercase; letter-spacing:.04em; }
+  .v { font-size:18px; font-variant-numeric:tabular-nums; }
+  .ok { color:var(--ok); } .warn { color:var(--warn); } .bad { color:var(--bad); }
+  canvas, img { width:100%; border-radius:8px; background:#0b0e11; display:block; }
+  #msg { font-size:13px; color:var(--dim); white-space:pre-wrap; word-break:break-word; margin-top:8px; }
+  details summary { color:var(--dim); font-size:14px; }
+</style>
+</head>
+<body>
+<header><h1>VIO rig</h1><span id="link" class="pill">connecting…</span></header>
+
+<div class="card">
+  <div class="k">Recording</div>
+  <div class="big" id="state">—</div>
+  <div id="sub" class="k" style="margin-bottom:10px"></div>
+  <div class="row">
+    <button id="start">Start</button>
+    <button id="stop">Stop</button>
+  </div>
+  <div class="opts">
+    <select id="mode"><option value="outdoor">Outdoor</option><option value="indoor">Indoor</option></select>
+    <label>limit <input id="mins" type="number" min="1" max="120" value="30"> min</label>
+  </div>
+  <div id="msg"></div>
+</div>
+
+<div class="card">
+  <div class="k" style="margin-bottom:6px">Accuracy vs GPS</div>
+  <div class="grid">
+    <div><div class="k">This walk</div><div class="big" id="acccur">—</div><div class="k" id="acccursub" style="text-transform:none"></div></div>
+    <div><div class="k">Average, today</div><div class="big" id="accavg">—</div><div class="k" id="accavgsub" style="text-transform:none"></div></div>
+  </div>
+  <details style="margin-top:8px"><summary>Per walk</summary>
+    <div id="acclist" class="k" style="text-transform:none;white-space:pre;font-family:ui-monospace,monospace;margin-top:6px"></div>
+    <div class="k" style="text-transform:none;margin-top:6px">Accuracy = 100% − drift. Drift = end error vs GPS with VIO aligned on the first 30 m only, as % of distance walked. Error = average distance from the GPS track. Counts outdoor walks with 50 m or more and GPS accuracy under 3 m; the average counts only today's walks, weighted by distance.</div>
+  </details>
+</div>
+
+<div class="card">
+  <div class="k" style="margin-bottom:6px">VIO</div>
+  <div class="grid">
+    <div><div class="k">Tracking</div><div class="v" id="trk">—</div></div>
+    <div><div class="k">Pose valid (recent)</div><div class="v" id="valid">—</div></div>
+    <div><div class="k">Features</div><div class="v" id="feat">—</div></div>
+    <div><div class="k">Speed</div><div class="v" id="speed">—</div></div>
+    <div><div class="k">Lidar height</div><div class="v" id="range">—</div></div>
+    <div><div class="k">Resets (epoch)</div><div class="v" id="epoch">—</div></div>
+    <div><div class="k">Position x / y</div><div class="v" id="pos">—</div></div>
+    <div><div class="k">Image brightness</div><div class="v" id="luma">—</div></div>
+  </div>
+</div>
+
+<div class="card">
+  <div class="k" style="margin-bottom:6px">Flight controller</div>
+  <div class="grid">
+    <div><div class="k">GPS</div><div class="v" id="gps">—</div></div>
+    <div><div class="k">GPS accuracy</div><div class="v" id="hacc">—</div></div>
+    <div><div class="k">Odometry sent</div><div class="v" id="odo">—</div></div>
+    <div><div class="k">Last odometry</div><div class="v" id="odoage">—</div></div>
+    <div><div class="k">Armed</div><div class="v" id="armed">—</div></div>
+    <div><div class="k">FC link</div><div class="v" id="fclink">—</div></div>
+  </div>
+  <div id="fctext" class="k" style="margin-top:8px;text-transform:none"></div>
+</div>
+
+<div class="card">
+  <div class="k" style="margin-bottom:6px">Path (top-down, VIO frame, metres)</div>
+  <canvas id="path" width="600" height="600"></canvas>
+</div>
+
+<div class="card">
+  <details id="camd"><summary>Camera tracks image</summary>
+    <img id="cam" alt="tracks" style="margin-top:8px">
+  </details>
+</div>
+
+<div class="card">
+  <div class="grid">
+    <div><div class="k">Pi temp</div><div class="v" id="temp">—</div></div>
+    <div><div class="k">Disk free</div><div class="v" id="disk">—</div></div>
+    <div><div class="k">Power / throttle</div><div class="v" id="thr">—</div></div>
+    <div><div class="k">Wi-Fi</div><div class="v" id="wifi">—</div></div>
+  </div>
+</div>
+
+<script>
+const $ = id => document.getElementById(id);
+const FIX = {0:'no GPS',1:'no fix',2:'2D',3:'3D',4:'DGPS',5:'RTK float',6:'RTK fixed'};
+function set(id, text, cls) { const e=$(id); e.textContent = text; e.className = 'v' + (cls ? ' '+cls : ''); }
+function fmtTime(s) { if (s==null) return ''; s=Math.round(s); return Math.floor(s/60)+':'+String(s%60).padStart(2,'0'); }
+let recording = false, busy = null;
+
+async function api(path, body) {
+  const r = await fetch(path, body ? {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify(body)} : {cache:'no-store'});
+  return r.json();
+}
+
+$('start').onclick = async () => {
+  $('start').disabled = true; $('msg').textContent = 'Starting…';
+  const r = await api('/api/start', {indoor: $('mode').value === 'indoor', seconds: Math.round(+$('mins').value * 60)});
+  $('msg').textContent = r.message || ''; refresh();
+};
+$('stop').onclick = async () => {
+  if (!confirm('Stop and save this recording?')) return;
+  $('stop').disabled = true;
+  const r = await api('/api/stop', {}); $('msg').textContent = r.message || ''; refresh();
+};
+
+async function refresh() {
+  let s;
+  try { s = await api('/api/status'); $('link').textContent = 'live ' + s.time; $('link').className = 'pill ok'; }
+  catch (e) { $('link').textContent = 'no connection'; $('link').className = 'pill bad'; return; }
+  recording = !!s.recording; busy = s.busy;
+  $('start').disabled = recording || !!busy;
+  $('stop').disabled = !recording || !!busy;
+  const st = busy ? busy + '…' : recording ? 'RECORDING' : 'Stopped';
+  $('state').textContent = st;
+  $('state').className = 'big ' + (busy ? 'warn' : recording ? 'ok' : '');
+  $('sub').textContent = s.walk ? `${s.walk}  ·  ${fmtTime(s.elapsed_s)}${s.seconds_limit ? ' / ' + fmtTime(s.seconds_limit) : ''}  ·  ${s.frames ?? 0} frames${s.recording ? '' : '  ·  ' + (s.session_status || '')}` : 'no walk yet';
+  if (s.last_output && !busy) $('msg').textContent = s.last_output;
+
+  const v = s.vio;
+  if (v) {
+    const stale = recording && v.age_s > 3;
+    const t = v.tracking_state || '—';
+    set('trk', stale ? t + ' (stale ' + v.age_s + 's)' : t, stale ? 'bad' : v.pose_valid ? 'ok' : 'bad');
+    set('valid', s.valid_pct == null ? '—' : s.valid_pct + '%', s.valid_pct >= 90 ? 'ok' : s.valid_pct >= 60 ? 'warn' : 'bad');
+    set('feat', v.accepted_visual_features ?? '—', v.accepted_visual_features >= 20 ? 'ok' : v.accepted_visual_features > 0 ? 'warn' : 'bad');
+    const sp = v.velocity ? Math.hypot(...v.velocity) : null;
+    set('speed', sp == null ? '—' : sp.toFixed(2) + ' m/s');
+    const h = v.range_height_above_surface_m ?? v.range_m;
+    set('range', h == null ? (v.range_status || '—') : h.toFixed(2) + ' m', h == null ? 'warn' : 'ok');
+    set('epoch', v.reset_epoch ?? '—', v.reset_epoch > 0 ? 'warn' : '');
+    set('pos', v.position ? v.position[0].toFixed(1) + ' / ' + v.position[1].toFixed(1) : '—');
+    set('luma', v.image_mean_luma == null ? '—' : Math.round(v.image_mean_luma), v.image_mean_luma < 40 || v.image_mean_luma > 220 ? 'warn' : '');
+  }
+  const f = s.fc;
+  if (f) {
+    set('gps', `${FIX[f.gps_fix_type] ?? f.gps_fix_type} · ${f.gps_sats ?? '?'} sats`, f.gps_fix_type >= 3 ? 'ok' : 'bad');
+    set('hacc', f.gps_hacc_m == null ? '—' : f.gps_hacc_m.toFixed(1) + ' m', f.gps_hacc_m < 2 ? 'ok' : 'warn');
+    set('odo', f.odometry_sent ?? '—');
+    set('odoage', f.last_odometry_age_s == null ? '—' : f.last_odometry_age_s + ' s ago', f.last_odometry_age_s < 1 ? 'ok' : 'warn');
+    set('armed', f.fc_armed ? 'ARMED' : 'disarmed', f.fc_armed ? 'bad' : '');
+    const linkOk = s.bridge && f.age_s != null && f.age_s < 3;
+    set('fclink', s.bridge ? (linkOk ? 'ok' : 'stale ' + f.age_s + 's') : 'bridge off', linkOk ? 'ok' : recording ? 'bad' : '');
+    $('fctext').textContent = (f.last_statustext || []).slice(-3).join('  |  ');
+  }
+  const p = s.pi || {};
+  set('temp', p.cpu_c == null ? '—' : p.cpu_c + ' °C', p.cpu_c > 80 ? 'bad' : p.cpu_c > 70 ? 'warn' : '');
+  set('disk', p.disk_free_gb == null ? '—' : p.disk_free_gb + ' GB', p.disk_free_gb < 5 ? 'bad' : '');
+  set('thr', p.throttled === '0x0' ? 'OK' : (p.throttled || '—'), p.throttled === '0x0' ? 'ok' : 'bad');
+  set('wifi', p.wifi || '—');
+}
+
+async function drawPath() {
+  let d; try { d = await api('/api/path'); } catch (e) { return; }
+  const c = $('path'), g = c.getContext('2d'), W = c.width, H = c.height;
+  g.fillStyle = '#0b0e11'; g.fillRect(0, 0, W, H);
+  const all = Object.values(d.epochs).flat();
+  if (!all.length) { g.fillStyle = '#8a96a3'; g.font = '24px sans-serif'; g.fillText('no valid poses yet', 20, 40); return; }
+  let [x0, x1, y0, y1] = [Infinity, -Infinity, Infinity, -Infinity];
+  for (const [x, y] of all) { x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); }
+  const span = Math.max(x1 - x0, y1 - y0, 2), sc = (W - 60) / span;
+  const cx = (x0 + x1) / 2, cy = (y0 + y1) / 2;
+  const P = ([x, y]) => [W / 2 + (x - cx) * sc, H / 2 - (y - cy) * sc];
+  // 1 m / 10 m scale bar
+  const bar = span > 30 ? 10 : 1;
+  g.strokeStyle = '#8a96a3'; g.lineWidth = 2; g.beginPath(); g.moveTo(20, H - 20); g.lineTo(20 + bar * sc, H - 20); g.stroke();
+  g.fillStyle = '#8a96a3'; g.font = '20px sans-serif'; g.fillText(bar + ' m', 24, H - 28);
+  const colors = ['#4c9aff', '#f2b84b', '#c77dff', '#3ecf8e', '#ef5b5b'];
+  Object.entries(d.epochs).forEach(([k, pts], i) => {
+    g.strokeStyle = colors[i % colors.length]; g.lineWidth = 3; g.beginPath();
+    pts.forEach((p, j) => { const [a, b] = P(p); j ? g.lineTo(a, b) : g.moveTo(a, b); }); g.stroke();
+  });
+  const last = all[all.length - 1], [lx, ly] = P(last);
+  g.fillStyle = '#fff'; g.beginPath(); g.arc(lx, ly, 7, 0, 7); g.fill();
+}
+
+async function accRefresh() {
+  let a; try { a = await api('/api/accuracy'); } catch (e) { return; }
+  const cls = p => p >= 98 ? 'big ok' : p >= 95 ? 'big warn' : 'big bad';
+  const c = a.current;
+  if (c && c.accuracy_pct != null) {
+    $('acccur').textContent = c.accuracy_pct + '%'; $('acccur').className = cls(c.accuracy_pct);
+    $('acccursub').textContent = `${c.path_m} m · drift ${c.drift_pct}% · error ${c.rms_m} m`;
+  } else {
+    $('acccur').textContent = '—'; $('acccur').className = 'big';
+    $('acccursub').textContent = c ? (recording ? 'shown after Stop' : c.state || '') : 'no walk yet';
+  }
+  const v = a.average;
+  if (!v) { $('accavg').textContent = '—'; $('accavg').className = 'big'; $('accavgsub').textContent = 'no walks today yet'; }
+  else {
+    $('accavg').textContent = v.accuracy_pct + '%'; $('accavg').className = cls(v.accuracy_pct);
+    $('accavgsub').textContent = `${a.count} walk${a.count == 1 ? '' : 's'} · ${v.path_m} m · error ${v.rms_m} m`;
+  }
+  $('acclist').textContent = (a.walks || []).slice().reverse().map(w =>
+    `${w.walk.slice(4, 8)} ${w.walk.slice(9, 13)}  ${String(w.accuracy_pct).padStart(5)}%  ${String(w.path_m).padStart(4)} m  err ${w.rms_m} m`).join('\n');
+}
+
+function camRefresh() { if ($('camd').open) $('cam').src = '/api/tracks.jpg?' + Date.now(); }
+
+refresh(); drawPath(); accRefresh();
+setInterval(accRefresh, 5000);
+setInterval(refresh, 1000);
+setInterval(drawPath, 3000);
+setInterval(camRefresh, 2000);
+$('camd').addEventListener('toggle', camRefresh);
+</script>
+</body>
+</html>
