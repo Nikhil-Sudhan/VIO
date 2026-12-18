@@ -1,0 +1,4 @@
+{"started_local": "2026-12-18T13:51:41+05:30", "started_boot_ns": 2865097453168,
+ "estimator_config": "/home/pluto/vio-project/calibration/downward-case-20261204/supervised-downward-v2-outdoor/estimator_config.yaml", "camera_config": "/home/pluto/vio-project/config/camera-outdoor.json", "seconds_limit": 1800,
+ "VIO_MAX_VISUAL_GAP_S": "2.0", "VIO_MAX_DEPTH_MOTION_S": "4.0", "mount": "aligned",
+ "git_head": "34a63d4991ef2cdffc4c098f069b10eec39358df", "git_dirty": true}

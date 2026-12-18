@@ -1,0 +1,39 @@
+{
+ "started_boot_ns": 75282382648,
+ "mount": "aligned",
+ "fc_sysid": 1,
+ "session": "/home/pluto/vio-project/data/gps-walk/20261218_141213/recorder/20261218_141215_ig6jh87z",
+ "odometry_sent": 8552,
+ "range_sent": 9264,
+ "last_epoch": 0,
+ "vio_state": "initializing",
+ "vio_pose_valid": false,
+ "vio_position_std_m": "0",
+ "gps_fix_type": 0,
+ "gps_sats": 0,
+ "gps_hacc_m": null,
+ "fc_armed": false,
+ "fc_messages": 65774,
+ "last_statustext": [
+  "EKF3 IMU0 origin set",
+  "Field Elevation Set: 14m",
+  "Crash: Disarming: AngErr=73>30, Accel=1.0<3.0",
+  "EKF variance",
+  "EKF3 IMU0 stopped aiding",
+  "PreArm: Rangefinder 1: No Data"
+ ],
+ "last_odometry_age_s": 49.36,
+ "keepalive_sent": 1204,
+ "ekf_origin": [
+  12.9905455,
+  80.2277239,
+  14.0
+ ],
+ "updated_boot_ns": 566311793644,
+ "prearm": {
+  "PreArm: Rangefinder 1: No Data": 563926985775,
+  "PreArm: VisOdom: not healthy": 75320331787
+ },
+ "origin_sent": 1,
+ "stopped_boot_ns": 566503625766
+}

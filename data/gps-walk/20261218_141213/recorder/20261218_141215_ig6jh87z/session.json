@@ -1,0 +1,309 @@
+{
+  "schema": 2,
+  "created_utc": "2026-12-18T08:42:15.725695+00:00",
+  "status": "completed",
+  "purpose": "raw calibration/acquisition input, NOT calibrated VIO",
+  "calibrated": false,
+  "requested_seconds": 1800.0,
+  "camera_requested": {
+    "status": "outdoor daylight variant of camera-candidate.json; geometry identical, exposure automatic",
+    "sensor_model": "imx219",
+    "sensor": {
+      "output_size": [
+        1640,
+        1232
+      ],
+      "bit_depth": 10
+    },
+    "main": {
+      "size": [
+        820,
+        616
+      ],
+      "format": "YUV420"
+    },
+    "controls": {
+      "FrameRate": 20,
+      "AeEnable": true,
+      "AeExposureMode": 1
+    },
+    "transform": "identity",
+    "expected_scaler_crop": [
+      0,
+      0,
+      3280,
+      2464
+    ],
+    "buffer_count": 8,
+    "queue": false,
+    "notes": "Outdoor GPS-walk config (2026-12-15). Same sensor mode, size, crop and transform as camera-candidate.json. The indoor lock (8 ms, gain 4) saturates in daylight and blurs ~1 cm per frame at walking speed. AeExposureMode 1 = 'short' (imx219 tuning: shutter grows to 5 ms at gain 1 before gain rises). Per-frame ExposureTime/AnalogueGain are kept in frame_metadata.jsonl."
+  },
+  "capture_mode": "camera-and-imu",
+  "camera_archive_stride": 1,
+  "camera_archive_enabled": true,
+  "complete_camera_archive": true,
+  "temperature_recorded": true,
+  "image_format": "pgm",
+  "experimental_calibration": true,
+  "pid": 1696,
+  "finish_on_usr1": true,
+  "boot_id": "92e2ec13-8994-46d8-b366-cc9cb816c43a",
+  "camera_config_sha256": "e6f797d07f5c125c75f9cca23209d654b7f6d6dcc5ab3836fb3db8816d984890",
+  "acquisition_source_sha256": {
+    "record.py": "15be126f187bca1dbcd48a5b49a6ec430e2ee133a87a8a279fc002776610dc7b",
+    "recording_storage.py": "a36c144db2dfbdf4d71987c53a82da56a53796375b21ac367bed6c0e7804e8d5",
+    "imu_fifo_probe.py": "ca9438e0fc4e0e20e5bdb5d17ef8969ca15de10a72bb20ba0a00d27af10f0209",
+    "live_bridge.py": "45c8782be3877098cf9cbb095a9c381f9a8cea775070629b75af0b780f269f93",
+    "online_imu.py": "95903054b00bc23340666addd3231b1e766f5d4fe91df5cfc288300d955bbb76",
+    "stream_protocol.py": "ce748c947695cb6ef056b9f674aa9703f2299bf9ed5022938377b5a5db901352",
+    "calibration_guard.py": "cc2dfbeadc055fec6739cf0dc7e120fbe22b5393ccfc1dbdc8590a1655b3f9cf",
+    "rangefinder.py": "d260c06197d9597a7a81ce6db1bd1bfda3cb45c4c4c188146a37fa7d76ab64bc"
+  },
+  "camera_timestamp": "unmodified SensorTimestamp; not an exposure midpoint",
+  "imu_timestamp": "FIFO hardware ticks and host clock read brackets; mapping is derived separately",
+  "clock_start": {
+    "boottime_ns": 76111470977,
+    "monotonic_ns": 76111472295
+  },
+  "frames_enqueued": 9540,
+  "frames_written": 9540,
+  "image_queue_high_water": 13,
+  "image_queue_capacity": 1600,
+  "raw_queue_high_water": 26,
+  "raw_records_written": 35103,
+  "fifo_words": 293853,
+  "fifo_max_level": 24,
+  "fifo_overflow_or_full_batches": 0,
+  "estimator_binary_sha256": "5c7da903beeb215b309cece94fad21c6961097fed5fc146ea98608d7adbc2f38",
+  "estimator_library_sha256": "e13d14e4be6f122a5646b7f1345f2f85c2fdfa8ec3cb4cf7f4c327ce7fc900b4",
+  "estimator_patch_sha256": {
+    "openvins-visual-update-evidence.patch": "665b77b94ccd8f382805ce6d1668f0ba38030f77878744c4e15263c497a5f690",
+    "openvins-ekf-cross-covariance.patch": "c59e3db6a51ac3f013506ee665a10f171289e46d9abfae80d24b8e56567464e9",
+    "openvins-feature-cleanup.patch": "c7d41c19cd732592c2f7bcadbf0b4ce9398d9c39a1b6a0cb0851cf63a1c1588a",
+    "openvins-zupt-visual-veto.patch": "4960253250326fc11def97f4acde556f08963f359cb516b40f8f23a5bb75504e"
+  },
+  "range_config_sha256": "c0d474207f24b97979a3729e149927fb530e8ff907b9b470cc046a614939aaa4",
+  "range_finder_requested": "/dev/ttyAMA0",
+  "errors": [],
+  "estimator_config": "/home/pluto/vio-project/calibration/downward-case-20261204/supervised-downward-v2-outdoor/estimator_config.yaml",
+  "estimator_config_sha256": "50775e7649a03c3d0767c4bde09d8e16e31bcfc736682e9773b18c2593274fd2",
+  "calibration_review": {
+    "accepted_for_hardware_estimation": false,
+    "approved_for_manual_development_demo": true,
+    "scope": "manual development demo; NOT validated navigation",
+    "mounting_id": "downward-camera-lidar-case-20261204 (v6-flight)",
+    "created_utc": "2026-12-15T06:50:00+00:00",
+    "basis": "Byte-identical copy of supervised-downward-v2 (estimator_config, imu, imucam, reports). Only the camera config differs: config/camera-outdoor.json enables auto exposure (short mode) for daylight; sensor mode, resolution, crop and transform are unchanged, so geometric calibration is unaffected. Created for the outdoor hand-held GPS reference walk.",
+    "limitations": [
+      "No analytic covariance (Kalibr limitation)",
+      "Time offset repeatability 2.4 ms, looser than Oct 0.96 ms",
+      "X offset +5.5 mm vs nominal 0",
+      "No independent trajectory accuracy validation",
+      "Flow start and flow update assume the tracked scene under the rig is one flat floor at the lidar range; disagreeing tracks are refused, not corrected",
+      "Lidar offset and beam direction are nominal (gap measurement plus CAD); lidar time offset unmeasured",
+      "Evaluated on recorded hand-held takes only (replay and paced streaming) at approval time; no live hardware run and no flight with these settings yet",
+      "A start while walking with no preceding rest and no gentle 0.5 s hold is not supported",
+      "Auto exposure: per-frame exposure varies (recorded); camera timestamp is exposure start, so the mid-exposure offset varies by up to half the exposure (<= 2.5 ms in short mode at gain 1)",
+      "First outdoor use; daylight ground texture, sun shadows of the rig and the walker are untested"
+    ],
+    "calibration_session": "/home/pluto/vio-project/data/downward-case-20261204/calibration-motion/20261204_153617_l259x_h4",
+    "camera_config_sha256": "e6f797d07f5c125c75f9cca23209d654b7f6d6dcc5ab3836fb3db8816d984890",
+    "imu_configured_registers": {
+      "7": 0,
+      "8": 0,
+      "9": 85,
+      "10": 70,
+      "11": 0,
+      "12": 0,
+      "13": 0,
+      "14": 0,
+      "16": 88,
+      "17": 84,
+      "18": 68,
+      "19": 0,
+      "20": 0,
+      "21": 0,
+      "22": 0,
+      "23": 0,
+      "24": 0,
+      "25": 32
+    },
+    "files_sha256": {
+      "estimator_config.yaml": "50775e7649a03c3d0767c4bde09d8e16e31bcfc736682e9773b18c2593274fd2",
+      "imu.yaml": "7e079eae338a0f7cf6e5b2d1258f335ca8473537901080d167617b00e56ac845",
+      "imucam.yaml": "316fec27f329e0b64bb5ccb7e5128122e65f73e79e45ac84443522a99ab91c71"
+    },
+    "supporting_reports": {
+      "joint-results.txt": "db6a96f07e5eb0480d5279d55903ac96fb13511e3ab2486e9818d49ba1f03fae",
+      "repeatability.json": "b93a12fbce0f891f9e080e9b21be483bbd70bfe922f5488cf588945aec509f74",
+      "motion-assessment.json": "227df206263d2a2e355ecbc9d09153cd9b470ac53f26b56e7df6d326ad52accf",
+      "mounting.json": "957cfce3bd4447b41dace2ae9232418a6f6a29b0adfa18af140cd0639a2f477b"
+    },
+    "imucam_format_note": "Rewritten from Kalibr block style to flow style (identical values) so OpenCV/OpenVINS can parse it.",
+    "approved_by": "user, in session on 2026-12-15 (\"okay, do the auto exposure!\"), exposure-only variant of v2 for the outdoor GPS walk",
+    "supersedes": "none; indoor runs keep supervised-downward-v2 with camera-candidate.json"
+  },
+  "imu_configured_registers": {
+    "7": 0,
+    "8": 0,
+    "9": 85,
+    "10": 70,
+    "11": 0,
+    "12": 0,
+    "13": 0,
+    "14": 0,
+    "16": 88,
+    "17": 84,
+    "18": 68,
+    "19": 0,
+    "20": 0,
+    "21": 0,
+    "22": 0,
+    "23": 0,
+    "24": 0,
+    "25": 32
+  },
+  "imu_internal_freq_fine_raw": 242,
+  "camera_configuration": {
+    "use_case": "video",
+    "transform": "<libcamera.Transform 'identity'>",
+    "colour_space": "<libcamera.ColorSpace 'SMPTE170M'>",
+    "buffer_count": 8,
+    "queue": false,
+    "main": {
+      "format": "YUV420",
+      "size": [
+        820,
+        616
+      ],
+      "preserve_ar": true,
+      "stride": 896,
+      "framesize": 827904
+    },
+    "lores": null,
+    "raw": {
+      "format": "BGGR_PISP_COMP1",
+      "size": [
+        1640,
+        1232
+      ],
+      "stride": 1664,
+      "framesize": 2050048
+    },
+    "controls": {
+      "NoiseReductionMode": "NoiseReductionModeEnum.Off",
+      "FrameDurationLimits": [
+        33333,
+        33333
+      ],
+      "FrameRate": 20,
+      "AeEnable": true,
+      "AeExposureMode": 1
+    },
+    "sensor": {
+      "bit_depth": 10,
+      "output_size": [
+        1640,
+        1232
+      ]
+    },
+    "display": "main",
+    "encode": "main"
+  },
+  "camera_properties": {
+    "Model": "imx219",
+    "UnitCellSize": [
+      1120,
+      1120
+    ],
+    "ColorFilterArrangement": 0,
+    "Location": 2,
+    "Rotation": 180,
+    "PixelArraySize": [
+      3280,
+      2464
+    ],
+    "PixelArrayActiveAreas": [
+      [
+        8,
+        8,
+        3280,
+        2464
+      ]
+    ],
+    "ScalerCropMaximum": [
+      0,
+      0,
+      3280,
+      2464
+    ],
+    "PipelineHandler": "rpi/pisp",
+    "SystemDevices": [
+      20753,
+      20754,
+      20755,
+      20756,
+      20757,
+      20758,
+      20759,
+      20739,
+      20741,
+      20742,
+      20743
+    ],
+    "SensorSensitivity": 1.0
+  },
+  "camera_delivery": "Picamera2 post_callback per successful request",
+  "recording_started_boot_ns": 84370543475,
+  "live_transport": {
+    "scope": "Experimental physical stream; output requires separate validation",
+    "imu_sent": 97625,
+    "camera_sent": 9540,
+    "clock_warmup_imu_excluded": 326,
+    "clock_warmup_camera_excluded": 0,
+    "event_queue_high_water": 42,
+    "normal_end_sent": true,
+    "range_sent": 46940,
+    "range_warmup_excluded": 0,
+    "range_not_direct_excluded": 1,
+    "max_event_queue_wait_ms": 216.669322,
+    "max_event_processing_ms": 221.854684,
+    "max_camera_write_ms": 221.846979,
+    "max_imu_group_write_ms": 0.909106,
+    "derived_output_storage": "RAM during live processing; copied to the recorder session at shutdown",
+    "raw_recording_destination": "/home/pluto/vio-project/data/gps-walk/20261218_141213/recorder/20261218_141215_ig6jh87z",
+    "derived_output_persisted": true,
+    "range_config": "/home/pluto/vio-project/config/rangefinder-tfmini-s.yaml",
+    "estimator_ready_s": 1.676,
+    "trailing_incomplete_slot_trimmed": false,
+    "estimator_exit_code": 0,
+    "clock_prediction_checks": 1726,
+    "clock_prediction_max_abs_us": 458.3130798339844
+  },
+  "range_finder": {
+    "device": "/dev/ttyAMA0",
+    "baud": 115200,
+    "protocol": "Benewake 9-byte standard output, centimetres",
+    "frames": 47240,
+    "valid_frames": 47032,
+    "direct_frames": 47238,
+    "checksum_failures": 0,
+    "discarded_bytes": 0,
+    "read_stalls": 0,
+    "first_frame_boot_ns": 82326613962,
+    "last_frame_boot_ns": 562421812587,
+    "invalid_reasons": {
+      "device_invalid_code": 141,
+      "weak_signal": 4,
+      "above_maximum": 1,
+      "below_minimum": 62
+    },
+    "timestamp": "host BOOTTIME at read completion; transmit_start subtracts nominal 9-byte UART time only",
+    "mean_rate_hz": 98.39506859325654
+  },
+  "completion_reason": "guided_finish_signal",
+  "clock_end": {
+    "boottime_ns": 562815276029,
+    "monotonic_ns": 562815277825
+  }
+}

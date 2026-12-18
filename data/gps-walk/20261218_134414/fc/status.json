@@ -1,0 +1,41 @@
+{
+ "started_boot_ns": 2419057571732,
+ "mount": "aligned",
+ "fc_sysid": 1,
+ "session": "/home/pluto/vio-project/data/gps-walk/20261218_134414/recorder/20261218_134414_kci24jiv",
+ "odometry_sent": 5511,
+ "range_sent": 8556,
+ "last_epoch": 2,
+ "vio_state": "ready",
+ "vio_pose_valid": false,
+ "vio_position_std_m": "0.051735824341535896",
+ "gps_fix_type": 0,
+ "gps_sats": 0,
+ "gps_hacc_m": null,
+ "fc_armed": false,
+ "fc_messages": 58561,
+ "last_statustext": [
+  "EKF3 IMU0 is using external nav data",
+  "EKF3 IMU0 initial pos NED = 1.8,1.2,0.0 (m)",
+  "EKF3 IMU0 initial vel NED = 0.1,-0.1,0.1 (m/s)",
+  "EKF3 IMU0 stopped aiding",
+  "PreArm: Need Position Estimate",
+  "PreArm: Need Position Estimate"
+ ],
+ "last_odometry_age_s": 82.0,
+ "keepalive_sent": 3147,
+ "ekf_origin": [
+  12.9905455,
+  80.2277239,
+  14.0
+ ],
+ "updated_boot_ns": 2860211099688,
+ "prearm": {
+  "PreArm: Rangefinder 1: No Data": 2419096552301,
+  "PreArm: VisOdom: not healthy": 2419096618322,
+  "PreArm: EKF compass variance": 2528288444968,
+  "PreArm: Hardware safety switch": 2770285363697,
+  "PreArm: Need Position Estimate": 2839283800384
+ },
+ "stopped_boot_ns": 2860351247836
+}

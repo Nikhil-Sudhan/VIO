@@ -1,0 +1,41 @@
+{
+ "started_boot_ns": 2866012828577,
+ "mount": "aligned",
+ "fc_sysid": 1,
+ "session": "/home/pluto/vio-project/data/gps-walk/20261218_135141/recorder/20261218_135141_srl5xn4b",
+ "odometry_sent": 4693,
+ "range_sent": 9188,
+ "last_epoch": 4,
+ "vio_state": "tracking",
+ "vio_pose_valid": true,
+ "vio_position_std_m": "0.055112903339615639",
+ "gps_fix_type": 0,
+ "gps_sats": 0,
+ "gps_hacc_m": null,
+ "fc_armed": false,
+ "fc_messages": 62920,
+ "last_statustext": [
+  "PreArm: Battery failsafe",
+  "PreArm: Battery failsafe",
+  "PreArm: Battery failsafe",
+  "PreArm: Battery failsafe",
+  "PreArm: Rangefinder 1: No Data",
+  "PreArm: Battery failsafe"
+ ],
+ "last_odometry_age_s": 4.94,
+ "keepalive_sent": 4657,
+ "ekf_origin": [
+  12.9905455,
+  80.2277239,
+  14.0
+ ],
+ "updated_boot_ns": 3346972289909,
+ "prearm": {
+  "PreArm: Need Position Estimate": 2869278446714,
+  "PreArm: Rangefinder 1: No Data": 3346461143158,
+  "PreArm: VisOdom: not healthy": 2866056963366,
+  "PreArm: Hardware safety switch": 2965278843276,
+  "PreArm: Battery failsafe": 3346461220176
+ },
+ "stopped_boot_ns": 3347189307242
+}

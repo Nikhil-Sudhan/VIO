@@ -1,0 +1,56 @@
+{
+  "accepted_for_hardware_estimation": false,
+  "approved_for_manual_development_demo": true,
+  "scope": "manual development demo; NOT validated navigation",
+  "mounting_id": "downward-camera-lidar-case-20261204 (v6-flight)",
+  "created_utc": "2026-12-15T06:50:00+00:00",
+  "basis": "Byte-identical copy of supervised-downward-v2 (estimator_config, imu, imucam, reports). Only the camera config differs: config/camera-outdoor.json enables auto exposure (short mode) for daylight; sensor mode, resolution, crop and transform are unchanged, so geometric calibration is unaffected. Created for the outdoor hand-held GPS reference walk.",
+  "limitations": [
+    "No analytic covariance (Kalibr limitation)",
+    "Time offset repeatability 2.4 ms, looser than Oct 0.96 ms",
+    "X offset +5.5 mm vs nominal 0",
+    "No independent trajectory accuracy validation",
+    "Flow start and flow update assume the tracked scene under the rig is one flat floor at the lidar range; disagreeing tracks are refused, not corrected",
+    "Lidar offset and beam direction are nominal (gap measurement plus CAD); lidar time offset unmeasured",
+    "Evaluated on recorded hand-held takes only (replay and paced streaming) at approval time; no live hardware run and no flight with these settings yet",
+    "A start while walking with no preceding rest and no gentle 0.5 s hold is not supported",
+    "Auto exposure: per-frame exposure varies (recorded); camera timestamp is exposure start, so the mid-exposure offset varies by up to half the exposure (<= 2.5 ms in short mode at gain 1)",
+    "First outdoor use; daylight ground texture, sun shadows of the rig and the walker are untested"
+  ],
+  "calibration_session": "/home/pluto/vio-project/data/downward-case-20261204/calibration-motion/20261204_153617_l259x_h4",
+  "camera_config_sha256": "e6f797d07f5c125c75f9cca23209d654b7f6d6dcc5ab3836fb3db8816d984890",
+  "imu_configured_registers": {
+    "7": 0,
+    "8": 0,
+    "9": 85,
+    "10": 70,
+    "11": 0,
+    "12": 0,
+    "13": 0,
+    "14": 0,
+    "16": 88,
+    "17": 84,
+    "18": 68,
+    "19": 0,
+    "20": 0,
+    "21": 0,
+    "22": 0,
+    "23": 0,
+    "24": 0,
+    "25": 32
+  },
+  "files_sha256": {
+    "estimator_config.yaml": "50775e7649a03c3d0767c4bde09d8e16e31bcfc736682e9773b18c2593274fd2",
+    "imu.yaml": "7e079eae338a0f7cf6e5b2d1258f335ca8473537901080d167617b00e56ac845",
+    "imucam.yaml": "316fec27f329e0b64bb5ccb7e5128122e65f73e79e45ac84443522a99ab91c71"
+  },
+  "supporting_reports": {
+    "joint-results.txt": "db6a96f07e5eb0480d5279d55903ac96fb13511e3ab2486e9818d49ba1f03fae",
+    "repeatability.json": "b93a12fbce0f891f9e080e9b21be483bbd70bfe922f5488cf588945aec509f74",
+    "motion-assessment.json": "227df206263d2a2e355ecbc9d09153cd9b470ac53f26b56e7df6d326ad52accf",
+    "mounting.json": "957cfce3bd4447b41dace2ae9232418a6f6a29b0adfa18af140cd0639a2f477b"
+  },
+  "imucam_format_note": "Rewritten from Kalibr block style to flow style (identical values) so OpenCV/OpenVINS can parse it.",
+  "approved_by": "user, in session on 2026-12-15 (\"okay, do the auto exposure!\"), exposure-only variant of v2 for the outdoor GPS walk",
+  "supersedes": "none; indoor runs keep supervised-downward-v2 with camera-candidate.json"
+}

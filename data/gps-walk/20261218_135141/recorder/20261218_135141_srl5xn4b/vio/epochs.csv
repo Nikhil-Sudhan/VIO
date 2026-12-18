@@ -1,0 +1,10 @@
+reset_epoch,event,t_rel_s,reason
+0,start,0,initial
+0,lost,302.72448880900004,visual_corrections_expired
+1,start,302.77448980900004,reinitialization
+1,lost,314.87546880900004,depth_initialization_timeout
+2,start,314.92547480900004,reinitialization
+2,lost,324.87627580899999,depth_initialization_timeout
+3,start,324.92628280900004,reinitialization
+3,lost,466.58761680900005,visual_corrections_expired
+4,start,466.63762080900005,reinitialization

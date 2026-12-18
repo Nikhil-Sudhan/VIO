@@ -1,0 +1,93 @@
+{
+  "scope": "Independent-window repeatability, downward case; no statistical covariance",
+  "windows_camera_relative_s": {
+    "A": [
+      20,
+      100
+    ],
+    "B": [
+      100,
+      180
+    ]
+  },
+  "T_imu_cam": {
+    "A": [
+      [
+        0.01849159,
+        -0.99594881,
+        0.08800021,
+        0.00548307
+      ],
+      [
+        -0.99980834,
+        -0.01785342,
+        0.00803353,
+        -0.0261181
+      ],
+      [
+        -0.00642988,
+        -0.0881319,
+        -0.99608806,
+        -0.00010078
+      ],
+      [
+        0.0,
+        0.0,
+        0.0,
+        1.0
+      ]
+    ],
+    "B": [
+      [
+        0.02285415,
+        -0.99601623,
+        0.08619371,
+        0.00644579
+      ],
+      [
+        -0.99970784,
+        -0.02208968,
+        0.00981278,
+        -0.02478331
+      ],
+      [
+        -0.00786969,
+        -0.08639279,
+        -0.99623007,
+        0.00276714
+      ],
+      [
+        0.0,
+        0.0,
+        0.0,
+        1.0
+      ]
+    ]
+  },
+  "timeshift_cam_imu_s": {
+    "A": 0.009830909525345061,
+    "B": 0.007443774824379284
+  },
+  "rotation_difference_deg": 0.28222846992156186,
+  "translation_difference_mm": 3.3065781812774375,
+  "timeshift_difference_ms": 2.3871347009657775,
+  "selected": "A (time offset 9.83 ms consistent with Oct 9.71 ms; lower residuals)",
+  "cross_checks": {
+    "camera_y_mm": {
+      "fit_A": -26.118100000000002,
+      "user_measured": -23.4,
+      "cad_v6": -23.19
+    },
+    "camera_axis_in_imu": [
+      0.08800021,
+      0.00803353,
+      -0.99608806
+    ],
+    "expected": "straight down (-Z)"
+  },
+  "reference_october": {
+    "rotation_deg": 0.67,
+    "translation_mm": 8.8,
+    "time_ms": 0.96
+  }
+}

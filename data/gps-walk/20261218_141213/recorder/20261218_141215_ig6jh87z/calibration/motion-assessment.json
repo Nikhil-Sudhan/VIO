@@ -1,0 +1,410 @@
+{
+  "scope": "Motion/target visibility preflight only; not an accepted joint calibration",
+  "session": "/home/pluto/vio-project/data/downward-case-20261204/calibration-motion/20261204_153617_l259x_h4",
+  "camera_sha256": "8823b4e213c7b1a4663db663d1b24c3841f62d37a573f2becd4b5d8150edd505",
+  "target_sha256": "4417f3c35c87db3f6aa7fe4da58eec8cc502b78ccb3a3d5a0006f8b7737f7c0f",
+  "source_analysis_sha256": "22bc50583b799dcd83508c1d292f188450c2eece02558948432700d51551f188",
+  "opencv_version": "4.10.0",
+  "detector_backend": "kalibr",
+  "frame_stride": 2,
+  "origin_camera_ns": 8863095903000,
+  "exposure_change_review": null,
+  "pose_convention": "R and t transform fixed target coordinates to camera optical coordinates",
+  "caveats": [
+    "PnP moving poses inherit rolling-shutter distortion and corner noise.",
+    "Gyro covariance only screens for excitation; full calibration observability remains to be evaluated.",
+    "Timestamps remain separate clock-mapped observations; no synchronization is asserted."
+  ],
+  "windows": [
+    {
+      "start_s": 0.0,
+      "end_s": 20.0,
+      "frames_checked": 200,
+      "target_poses": 200,
+      "target_pose_fraction": 1.0,
+      "reprojection_rms_p50_p95_px": [
+        0.40492841601371765,
+        0.4121985286474228
+      ],
+      "gyro_covariance_eigenvalues_rad2_s2": [
+        0.0009696113904352725,
+        0.0017765832049586564,
+        0.003827964878527118
+      ],
+      "gyro_axis_std_rad_s": [
+        0.03855243209943358,
+        0.04551952559316446,
+        0.05490201925966763
+      ],
+      "accel_axis_std_m_s2": [
+        0.11657275017800323,
+        0.20391615666225188,
+        0.15388356352707755
+      ]
+    },
+    {
+      "start_s": 20.0,
+      "end_s": 40.0,
+      "frames_checked": 200,
+      "target_poses": 194,
+      "target_pose_fraction": 0.97,
+      "reprojection_rms_p50_p95_px": [
+        0.3225657045841217,
+        0.5575473099946976
+      ],
+      "gyro_covariance_eigenvalues_rad2_s2": [
+        0.02335016101715156,
+        0.06042755889924206,
+        0.12146463244664896
+      ],
+      "gyro_axis_std_rad_s": [
+        0.21796276120971533,
+        0.19187498178400994,
+        0.3476611659110772
+      ],
+      "accel_axis_std_m_s2": [
+        1.9961013031574555,
+        3.3719344086392335,
+        0.8103166831495443
+      ]
+    },
+    {
+      "start_s": 40.0,
+      "end_s": 60.0,
+      "frames_checked": 200,
+      "target_poses": 198,
+      "target_pose_fraction": 0.99,
+      "reprojection_rms_p50_p95_px": [
+        0.42240001261234283,
+        0.5306749016046524
+      ],
+      "gyro_covariance_eigenvalues_rad2_s2": [
+        0.01902092270141784,
+        0.024364837566314874,
+        0.0419099165524761
+      ],
+      "gyro_axis_std_rad_s": [
+        0.19429564711240652,
+        0.1527663885689083,
+        0.15551981641184123
+      ],
+      "accel_axis_std_m_s2": [
+        0.45544984292603036,
+        0.5432283026035847,
+        1.6922581261034382
+      ]
+    },
+    {
+      "start_s": 60.0,
+      "end_s": 80.0,
+      "frames_checked": 200,
+      "target_poses": 195,
+      "target_pose_fraction": 0.975,
+      "reprojection_rms_p50_p95_px": [
+        0.21994493901729584,
+        0.3756618350744247
+      ],
+      "gyro_covariance_eigenvalues_rad2_s2": [
+        0.018118384905129188,
+        0.037838715592476244,
+        0.26371867625071577
+      ],
+      "gyro_axis_std_rad_s": [
+        0.1942790114752678,
+        0.1536683391644897,
+        0.5081723826319713
+      ],
+      "accel_axis_std_m_s2": [
+        1.650541928618281,
+        4.111237626593763,
+        1.4236066632241486
+      ]
+    },
+    {
+      "start_s": 80.0,
+      "end_s": 100.0,
+      "frames_checked": 200,
+      "target_poses": 176,
+      "target_pose_fraction": 0.88,
+      "reprojection_rms_p50_p95_px": [
+        0.3082607388496399,
+        0.5057555288076401
+      ],
+      "gyro_covariance_eigenvalues_rad2_s2": [
+        0.028867021454824497,
+        0.03802814174659453,
+        0.09627380752617697
+      ],
+      "gyro_axis_std_rad_s": [
+        0.21089954486135518,
+        0.25106549576807924,
+        0.23583150073584658
+      ],
+      "accel_axis_std_m_s2": [
+        0.676212279506889,
+        0.854122205961291,
+        1.3228363824898317
+      ]
+    },
+    {
+      "start_s": 100.0,
+      "end_s": 120.0,
+      "frames_checked": 200,
+      "target_poses": 194,
+      "target_pose_fraction": 0.97,
+      "reprojection_rms_p50_p95_px": [
+        0.2545153349637985,
+        0.46408332735300056
+      ],
+      "gyro_covariance_eigenvalues_rad2_s2": [
+        0.02150165071509438,
+        0.037588996727502495,
+        0.05486938089700064
+      ],
+      "gyro_axis_std_rad_s": [
+        0.2190213587534486,
+        0.16249401270614838,
+        0.19889055002612385
+      ],
+      "accel_axis_std_m_s2": [
+        0.3042062375614823,
+        0.8646005627559035,
+        0.5021340349210613
+      ]
+    },
+    {
+      "start_s": 120.0,
+      "end_s": 140.0,
+      "frames_checked": 200,
+      "target_poses": 174,
+      "target_pose_fraction": 0.87,
+      "reprojection_rms_p50_p95_px": [
+        0.3487444818019867,
+        0.7604070365428924
+      ],
+      "gyro_covariance_eigenvalues_rad2_s2": [
+        0.05317653678378737,
+        0.11995504762082741,
+        0.2775577950025363
+      ],
+      "gyro_axis_std_rad_s": [
+        0.36211606671689833,
+        0.23478474976126115,
+        0.514127460802307
+      ],
+      "accel_axis_std_m_s2": [
+        0.8984462370227676,
+        2.694955963019088,
+        0.9280027181478633
+      ]
+    },
+    {
+      "start_s": 140.0,
+      "end_s": 160.0,
+      "frames_checked": 200,
+      "target_poses": 192,
+      "target_pose_fraction": 0.96,
+      "reprojection_rms_p50_p95_px": [
+        0.25230030715465546,
+        0.48448089212179174
+      ],
+      "gyro_covariance_eigenvalues_rad2_s2": [
+        0.024639247780282862,
+        0.058422463530474235,
+        0.13127168046596202
+      ],
+      "gyro_axis_std_rad_s": [
+        0.2948531534344966,
+        0.16451416378607106,
+        0.31666635403633325
+      ],
+      "accel_axis_std_m_s2": [
+        2.737021868681088,
+        3.388734126887821,
+        0.7834778092162162
+      ]
+    },
+    {
+      "start_s": 160.0,
+      "end_s": 180.0,
+      "frames_checked": 200,
+      "target_poses": 195,
+      "target_pose_fraction": 0.975,
+      "reprojection_rms_p50_p95_px": [
+        0.21200799942016602,
+        0.3992902278900146
+      ],
+      "gyro_covariance_eigenvalues_rad2_s2": [
+        0.02023869162107341,
+        0.026654774864323806,
+        0.11807450263510376
+      ],
+      "gyro_axis_std_rad_s": [
+        0.1703101219758411,
+        0.1626327578669867,
+        0.33086644439476626
+      ],
+      "accel_axis_std_m_s2": [
+        3.184877205275941,
+        7.9294615588351975,
+        0.9904754824623994
+      ]
+    },
+    {
+      "start_s": 180.0,
+      "end_s": 200.0,
+      "frames_checked": 200,
+      "target_poses": 118,
+      "target_pose_fraction": 0.59,
+      "reprojection_rms_p50_p95_px": [
+        0.20100921392440796,
+        0.31819937080144883
+      ],
+      "gyro_covariance_eigenvalues_rad2_s2": [
+        0.03440236978605035,
+        0.06870370567006033,
+        0.11445298587296804
+      ],
+      "gyro_axis_std_rad_s": [
+        0.2566951229058768,
+        0.22361161495961832,
+        0.31876515444334075
+      ],
+      "accel_axis_std_m_s2": [
+        2.5167452997976505,
+        3.154426110927826,
+        1.9525421265351814
+      ]
+    },
+    {
+      "start_s": 200.0,
+      "end_s": 220.0,
+      "frames_checked": 200,
+      "target_poses": 11,
+      "target_pose_fraction": 0.055,
+      "reprojection_rms_p50_p95_px": [
+        0.19265197217464447,
+        0.2856370061635971
+      ],
+      "gyro_covariance_eigenvalues_rad2_s2": [
+        0.027509344029865244,
+        0.09262730701175607,
+        0.2097574130632483
+      ],
+      "gyro_axis_std_rad_s": [
+        0.3893125629293727,
+        0.36678065671380355,
+        0.2090954938266907
+      ],
+      "accel_axis_std_m_s2": [
+        0.6692411974544697,
+        1.4536333865155155,
+        1.9977209615930573
+      ]
+    },
+    {
+      "start_s": 220.0,
+      "end_s": 240.0,
+      "frames_checked": 200,
+      "target_poses": 165,
+      "target_pose_fraction": 0.825,
+      "reprojection_rms_p50_p95_px": [
+        0.1944306343793869,
+        0.43177908062934867
+      ],
+      "gyro_covariance_eigenvalues_rad2_s2": [
+        0.04912612823968479,
+        0.06578047024691822,
+        0.08808627138888754
+      ],
+      "gyro_axis_std_rad_s": [
+        0.27960302041486335,
+        0.2536090594205745,
+        0.2458612150231468
+      ],
+      "accel_axis_std_m_s2": [
+        0.593856980517291,
+        1.281119848777221,
+        2.629327759901785
+      ]
+    },
+    {
+      "start_s": 240.0,
+      "end_s": 260.0,
+      "frames_checked": 200,
+      "target_poses": 200,
+      "target_pose_fraction": 1.0,
+      "reprojection_rms_p50_p95_px": [
+        0.40402431786060333,
+        0.5880946010351181
+      ],
+      "gyro_covariance_eigenvalues_rad2_s2": [
+        0.01047302809720151,
+        0.03336928050587359,
+        0.04898646959684504
+      ],
+      "gyro_axis_std_rad_s": [
+        0.21010672249993473,
+        0.18905126137602524,
+        0.11366977327333341
+      ],
+      "accel_axis_std_m_s2": [
+        0.27929882596172023,
+        0.422016201080713,
+        0.5401616788613685
+      ]
+    },
+    {
+      "start_s": 260.0,
+      "end_s": 280.0,
+      "frames_checked": 200,
+      "target_poses": 185,
+      "target_pose_fraction": 0.925,
+      "reprojection_rms_p50_p95_px": [
+        0.3106076717376709,
+        0.8791663885116575
+      ],
+      "gyro_covariance_eigenvalues_rad2_s2": [
+        0.018824260548316634,
+        0.05302720027047254,
+        0.08334194575591183
+      ],
+      "gyro_axis_std_rad_s": [
+        0.22342272345983188,
+        0.28749279485472146,
+        0.15028495320626556
+      ],
+      "accel_axis_std_m_s2": [
+        0.5183640038162225,
+        0.6117876080323891,
+        1.0555215653811718
+      ]
+    },
+    {
+      "start_s": 280.0,
+      "end_s": 291.981735,
+      "frames_checked": 120,
+      "target_poses": 120,
+      "target_pose_fraction": 1.0,
+      "reprojection_rms_p50_p95_px": [
+        0.33093133568763733,
+        0.34112766981124876
+      ],
+      "gyro_covariance_eigenvalues_rad2_s2": [
+        2.9077750961529244e-07,
+        4.755616333195188e-07,
+        2.233731340121388e-06
+      ],
+      "gyro_axis_std_rad_s": [
+        0.0007373276237754462,
+        0.0005685530475944835,
+        0.0014601160459540262
+      ],
+      "accel_axis_std_m_s2": [
+        0.009126140753075128,
+        0.014703147471464693,
+        0.009863199058878665
+      ]
+    }
+  ]
+}

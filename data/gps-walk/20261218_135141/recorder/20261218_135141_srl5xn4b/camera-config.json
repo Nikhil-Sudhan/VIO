@@ -1,0 +1,33 @@
+{
+  "status": "outdoor daylight variant of camera-candidate.json; geometry identical, exposure automatic",
+  "sensor_model": "imx219",
+  "sensor": {
+    "output_size": [
+      1640,
+      1232
+    ],
+    "bit_depth": 10
+  },
+  "main": {
+    "size": [
+      820,
+      616
+    ],
+    "format": "YUV420"
+  },
+  "controls": {
+    "FrameRate": 20,
+    "AeEnable": true,
+    "AeExposureMode": 1
+  },
+  "transform": "identity",
+  "expected_scaler_crop": [
+    0,
+    0,
+    3280,
+    2464
+  ],
+  "buffer_count": 8,
+  "queue": false,
+  "notes": "Outdoor GPS-walk config (2026-12-15). Same sensor mode, size, crop and transform as camera-candidate.json. The indoor lock (8 ms, gain 4) saturates in daylight and blurs ~1 cm per frame at walking speed. AeExposureMode 1 = 'short' (imx219 tuning: shutter grows to 5 ms at gain 1 before gain rises). Per-frame ExposureTime/AnalogueGain are kept in frame_metadata.jsonl."
+}
