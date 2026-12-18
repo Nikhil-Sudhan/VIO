@@ -5,10 +5,9 @@ Read-only: it only reads the estimator's vio/display.json snapshot and never
 touches the sensors, the estimator or the Pixhawk link.
 
 LED on GPIO17 (physical pin 11), other leg to GND (pin 39):
-  slow heartbeat  tracking valid (and rangefinder usable if enabled)
-  fast blink      tracking lost/invalid, or rangefinder giving no usable data
-  solid on        no fresh data (estimator not running / stalled / crashed)
-  off             this watchdog is not running (or exited cleanly)
+  solid on        VIO up and working: tracking valid (and rangefinder usable if enabled)
+  fast blink      VIO running but not valid yet / lost (e.g. on the ground, lidar < 20 cm)
+  off             no fresh VIO data (estimator not running / stalled), or watchdog not running
 
 Optional phone alert: set NTFY_TOPIC to a long random string, subscribe to it in
 the ntfy app. Messages are generic and only sent when the state changes.
@@ -25,7 +24,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 RANGE_BAD = {'no_samples', 'no_usable_sample'}   # 'no_config' = rangefinder not in use
-PATTERNS = {'OK': (0.15, 1.85), 'WARN': (0.12, 0.12), 'DEAD': (None, None)}
+PATTERNS = {'OK': 'on', 'WARN': (0.12, 0.12), 'DEAD': 'off'}
 MESSAGES = {'OK': 'Rig OK: tracking valid', 'WARN': 'Rig WARNING: tracking lost or range data missing',
             'DEAD': 'Rig ALERT: no data from estimator'}
 
@@ -69,6 +68,15 @@ def classify(stale_s):
     return 'OK', 'tracking'
 
 
+def show(led, pattern):
+    if pattern == 'on':
+        led.on()
+    elif pattern == 'off':
+        led.off()
+    else:
+        led.blink(on_time=pattern[0], off_time=pattern[1])
+
+
 def push(topic, text):
     def send():
         try:
@@ -98,11 +106,7 @@ def main():
         if args.test:
             for name in ('OK', 'WARN', 'DEAD'):
                 print(f'{name}: {MESSAGES[name]}', flush=True)
-                on, off = PATTERNS[name]
-                if on is None:
-                    led.on()
-                else:
-                    led.blink(on_time=on, off_time=off)
+                show(led, PATTERNS[name])
                 time.sleep(5)
             return
         shown, candidate, since = None, None, 0.0
@@ -113,11 +117,7 @@ def main():
                 candidate, since = state, now
             if candidate != shown and now-since >= (0 if shown is None else args.hold):
                 shown = candidate
-                on, off = PATTERNS[shown]
-                if on is None:
-                    led.on()
-                else:
-                    led.blink(on_time=on, off_time=off)
+                show(led, PATTERNS[shown])
                 print(f'{time.strftime("%H:%M:%S")} {shown}: {why}', flush=True)
                 if topic:
                     push(topic, MESSAGES[shown])

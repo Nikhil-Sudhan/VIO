@@ -42,6 +42,7 @@ def main():
     p.add_argument('--range-finder', metavar='DEVICE', help='Also record a TFmini-S/Plus UART range finder, e.g. /dev/ttyAMA0 (read only; no commands sent)')
     p.add_argument('--range-config', type=Path, help='Fuse range finder samples into the live estimator using this mounting/noise config')
     p.add_argument('--no-camera-archive', action='store_true', help='Live demo only: feed every camera frame to VIO without saving raw camera images')
+    p.add_argument('--image-queue-frames', type=int, default=IMAGE_QUEUE_FRAMES, help='Image writer buffer; raise it for long disk takes so SD-card stalls cannot end the run (~0.5 MB RAM per frame)')
     args = p.parse_args()
     if args.no_camera_archive and (not args.experimental_calibration or not args.estimator_config or args.imu_only):
         p.error('no-camera-archive requires an experimental camera-and-IMU live estimator run')
@@ -53,8 +54,12 @@ def main():
         import cv2
     if not 1 <= args.seconds <= 7200:
         p.error('seconds must be 1..7200')
-    if args.experimental_calibration and (not args.estimator_config or args.seconds > 300):
-        p.error('Experimental calibration requires estimator-config and a bounded run of at most 300 seconds')
+    # RAM takes are bounded by memory; disk takes (e.g. the GPS walk, tools/gps_walk.sh) by 30 minutes.
+    experimental_limit = 300 if args.ram_recording else 1800
+    if args.experimental_calibration and (not args.estimator_config or args.seconds > experimental_limit):
+        p.error(f'Experimental calibration requires estimator-config and a bounded run of at most {experimental_limit} seconds')
+    if not 16 <= args.image_queue_frames <= 4000:
+        p.error('image-queue-frames must be 16..4000')
     if args.ram_estimator_output and not args.estimator_config:
         p.error('ram-estimator-output requires estimator-config')
     if args.ram_recording and (args.seconds > 300 or args.ram_estimator_output):
@@ -83,7 +88,7 @@ def main():
         (folder / 'images').mkdir()
     stop, imu_ready, capture_enabled = threading.Event(), threading.Event(), threading.Event()
     finish_requested = threading.Event()
-    images = queue.Queue(maxsize=IMAGE_QUEUE_FRAMES)
+    images = queue.Queue(maxsize=args.image_queue_frames)
     raw_records = queue.Queue(maxsize=1024)
     range_rows = queue.Queue(maxsize=4096)  # ~40 s of 100 Hz frames during a storage stall
     range_reader = None
@@ -112,7 +117,7 @@ def main():
               'imu_timestamp': 'FIFO hardware ticks and host clock read brackets; mapping is derived separately',
               'clock_start': {'boottime_ns': boot_ns(), 'monotonic_ns': time.monotonic_ns()},
               'frames_enqueued': 0, 'frames_written': 0, 'image_queue_high_water': 0,
-              'image_queue_capacity': IMAGE_QUEUE_FRAMES,
+              'image_queue_capacity': args.image_queue_frames,
               'raw_queue_high_water': 0, 'raw_records_written': 0,
               'fifo_words': 0, 'fifo_max_level': 0, 'fifo_overflow_or_full_batches': 0}
     if storage:
@@ -248,6 +253,8 @@ def main():
                     if row is None:
                         break
                     writer.writerow(row)
+                    if range_rows.empty():
+                        f.flush()   # tools/fc_bridge.py forwards these live to the FC
         except Exception:
             errors.append(traceback.format_exc())
             stop.set()

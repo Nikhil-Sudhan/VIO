@@ -308,6 +308,7 @@ public:
     health_log_<<c.timestamp<<','<<epoch<<','<<health.state<<','<<health.valid<<','<<manager_->accepted_visual_features()<<',';
     if(health.last_visual>=0) health_log_<<c.timestamp-health.last_visual;
     health_log_<<','<<speed<<','<<stddev<<','<<health.reason<<'\n';
+    health_log_.flush();  // read live by tools/fc_bridge.py
     if(health.lost) {
       if(enabled_) epochs_<<epoch<<",lost,"<<c.timestamp<<','<<health.reason<<'\n';
       return;
@@ -322,6 +323,7 @@ public:
     const auto p=s->_imu->pos(),v=s->_imu->vel();
     Eigen::Quaterniond q(s->_imu->Rot().transpose());q.normalize();
     valid_poses_<<c.timestamp<<','<<epoch<<','<<p.x()<<','<<p.y()<<','<<p.z()<<','<<q.x()<<','<<q.y()<<','<<q.z()<<','<<q.w()<<','<<v.x()<<','<<v.y()<<','<<v.z()<<'\n';
+    valid_poses_.flush();  // read live by tools/fc_bridge.py
     // Archive each real filter landmark by stable ID, retaining its latest
     // valid estimate after marginalization. Never merge independent epochs.
     if(manager_->accepted_visual_features()==0) return;

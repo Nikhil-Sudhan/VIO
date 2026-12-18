@@ -214,5 +214,6 @@ private:
     if(!log_.is_open()) return;
     log_<<t<<','<<epoch<<','<<r.sample_t<<','<<r.range<<','<<r.predicted<<','<<r.residual<<','<<r.chi2<<','
         <<r.tilt_deg<<','<<r.height<<','<<r.floor_std<<','<<r.status<<'\n';
+    log_.flush();  // read live by tools/fc_bridge.py
   }
 };

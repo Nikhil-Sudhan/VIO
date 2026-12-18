@@ -1,0 +1,18 @@
+# Phone control page for the VIO rig: http://pluto.local:8080
+# Install (user service, no sudo; linger is already enabled for pluto):
+#   mkdir -p ~/.config/systemd/user && cp packaging/vio-web.service ~/.config/systemd/user/
+#   systemctl --user daemon-reload && systemctl --user enable --now vio-web
+[Unit]
+Description=VIO rig web control page (start/stop walk, live stats)
+After=network-online.target
+
+[Service]
+ExecStart=/usr/bin/python3 -u /home/pluto/vio-project/tools/web_control.py --port 8080
+WorkingDirectory=/home/pluto/vio-project
+Restart=always
+RestartSec=3
+# Only stop this web server on restart/stop; never kill a running recording it started.
+KillMode=process
+
+[Install]
+WantedBy=default.target

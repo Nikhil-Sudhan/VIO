@@ -1,0 +1,15 @@
+# Grimlock - parameters ALREADY applied on the flight controller (2026-12-08).
+# Mission Planner: CONFIG > Full Parameter List > Load from file > Write Params, then reboot.
+SERIAL2_BAUD,921
+BRD_SER2_RTSCTS,0
+VISO_TYPE,1
+RNGFND1_TYPE,10
+RNGFND1_MIN,0.2
+RNGFND1_MAX,8
+RNGFND1_ORIENT,25
+VISO_ORIENT,0
+EK3_SRC2_POSXY,6
+EK3_SRC2_VELXY,6
+EK3_SRC2_POSZ,1
+EK3_SRC2_VELZ,6
+EK3_SRC2_YAW,6

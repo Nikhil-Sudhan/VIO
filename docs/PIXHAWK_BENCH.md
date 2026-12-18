@@ -61,3 +61,43 @@ Parameter changes (audited old→new with readback in `data/pixhawk-config-20261
 **Deliberately unchanged:** EKF source set 1 (still GPS), arming checks, failsafes, modes. The FC behaves as before until something selects source set 2 (`MAV_CMD_SET_EKF_SOURCE_SET` or an RC switch with option 90). `VISO_POS_X/Y/Z` stay 0 until the downward rig's IMU/camera-to-FC transform is measured. No VIO is transmitted yet; items 4–5 above still apply.
 
 Bench pre-arm messages seen (not addressed): `RC not found`, `Hardware safety switch`, `Compass 1 not healthy`.
+
+## VIO odometry to the FC + GPS reference walk — 2026-12-15
+
+`tools/fc_bridge.py` now sends the live estimator's health-valid poses to ArduPilot as
+`ODOMETRY` (LOCAL_FRD/BODY_FRD, `reset_counter` = VIO epoch, quality 100), forwards the
+lidar range as `DISTANCE_SENSOR`, and logs everything the FC sends (tlog plus a
+CLOCK_BOOTTIME-stamped JSONL, TIMESYNC round trips). Nothing is sent while VIO is lost.
+`tools/gps_walk.sh start|status|stop` runs recorder + bridge + LED watchdog detached.
+
+Bench proof (replayed Dec 14 poses, FC disarmed): `PreArm: VisOdom: not healthy` and
+`PreArm: Rangefinder 1: No Data` disappear while data flows and return when it stops.
+
+| Parameter | Old | New | Why |
+|---|---|---|---|
+| LOG_DISARMED | 0 | 1 | FC SD log (GPS, VISO, EKF) during a hand-held, disarmed walk |
+| VISO_DELAY_MS | 10 | 60 | measured camera-to-pose latency ~57 ms (Dec 14 live run) |
+
+EKF source set 1 (GPS) remains primary; the FC checks and logs VIO but does not navigate on it.
+
+## Flight drone (new FC) — 2026-12-18
+
+New airframe: ArduCopter 4.7.2, fmuv3 board, QUAD/X, already tuned (MOT_THST_HOVER 0.38).
+Pi on its TELEM2 (same wiring). User: the VIO module's arrow faces the same way as the FC arrow.
+Full backup before changes: `data/pixhawk-newdrone-20261218-before/params.json`; after:
+`data/pixhawk-newdrone-20261218-after.json`; audit: `data/pixhawk-config-newdrone-20261218.json`.
+
+| Parameter | Old | New | Why |
+|---|---|---|---|
+| SERIAL2_BAUD / BRD_SER2_RTSCTS | 57 / 2 | 921 / 0 | Pi link, no flow control wired |
+| VISO_TYPE / VISO_DELAY_MS | 0 / 10 | 1 / 60 | MAVLink ODOMETRY, measured latency |
+| RNGFND1_TYPE / MAX | 0 / 7 | 10 / 8 | TFmini-S forwarded by the Pi |
+| EK3_SRC1_POSXY/VELXY/VELZ/YAW | 3/3/3/1 | 6/6/6/6 | **VIO is the primary nav source** (POSZ stays baro) |
+| EK3_SRC2_POSXY/VELXY/VELZ/YAW | 0/0/0/0 | 3/3/3/1 | GPS+compass kept as source set 2 (RC option 90 to select) |
+| FS_EKF_ACTION | 1 (Land) | 2 (AltHold) | VIO loss in Loiter hands control back to the pilot |
+| PILOT_SPD_UP | 2.5 | 1.0 | stay under the VIO 2.0 m/s reset (LOIT_SPEED_MS already 1.0) |
+
+Unchanged, flagged to the user: `ARMING_SKIPCHK = -1` (all arming checks skipped), VISO_POS_X/Y/Z = 0
+(lever arm not measured). `fc_bridge.py` now sends SET_GPS_GLOBAL_ORIGIN once VIO is valid if the FC has
+no origin (no GPS), so Loiter can engage; `gps_walk.sh` passes `VIO_MOUNT` (default `aligned`).
+`tools/mount_check.py` measures the VIO-IMU → FC rotation from gyro rates while the drone is tilted by hand.
