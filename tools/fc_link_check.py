@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Bench round-trip check of the Pi<->FC MAVLink link (ArduPilot, TELEM2 on /dev/ttyAMA2).
 
-Reads the TFmini-S for a bounded time, forwards plausible ranges to the FC as
+Reads the GRF-250 (USB) for a bounded time, forwards plausible ranges to the FC as
 DISTANCE_SENSOR (needs RNGFND1_TYPE=10, RNGFND1_ORIENT=25), sends a companion
 HEARTBEAT, and reports what the FC echoes back plus link loss. Sends no VIO,
 never arms, never changes modes or parameters. Refuses if the FC is armed.
@@ -10,14 +10,14 @@ import argparse
 import collections
 import os
 import sys
+import threading
 import time
 
 os.environ.setdefault('MAVLINK20', '1')
-import serial
 from pymavlink import mavutil
 
 sys.path.insert(0, os.path.dirname(__file__))
-from rangefinder import TFminiDecoder, classify, boot_ns  # noqa: E402
+from grf250 import GRFReader, classify, find_device  # noqa: E402
 
 M = mavutil.mavlink
 
@@ -26,10 +26,10 @@ def main():
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument('--fc', default='/dev/ttyAMA2')
     p.add_argument('--fc-baud', type=int, default=921600)
-    p.add_argument('--range', default='/dev/ttyAMA0')
+    p.add_argument('--range', default='auto', help='GRF device; auto = /dev/serial/by-id/usb-LightWare_*')
     p.add_argument('--seconds', type=float, default=10)
     p.add_argument('--min-cm', type=int, default=20)
-    p.add_argument('--max-cm', type=int, default=800)
+    p.add_argument('--max-cm', type=int, default=20000)
     a = p.parse_args()
 
     fc = mavutil.mavlink_connection(a.fc, baud=a.fc_baud, source_system=1,
@@ -44,8 +44,9 @@ def main():
     fc.mav.command_long_send(fc.target_system, fc.target_component, M.MAV_CMD_SET_MESSAGE_INTERVAL, 0,
                              M.MAVLINK_MSG_ID_RANGEFINDER, 1e5, 0, 0, 0, 0, 0)
 
-    rng = serial.Serial(a.range, 115200, timeout=0.01)
-    dec = TFminiDecoder()
+    rows, rng_stop, rng_errors = [], threading.Event(), []
+    reader = GRFReader(find_device() if a.range == 'auto' else a.range, rows.append, rng_stop, rng_errors)
+    reader.start()
     t0 = time.monotonic()
     next_hb = t0
     sent = rejected = 0
@@ -59,10 +60,12 @@ def main():
         if now >= next_hb:
             fc.mav.heartbeat_send(M.MAV_TYPE_ONBOARD_CONTROLLER, M.MAV_AUTOPILOT_INVALID, 0, 0, M.MAV_STATE_ACTIVE)
             next_hb += 1.0
-        data = rng.read(64)
-        if data:
-            for f in dec.push(data, boot_ns(), True):
-                why = classify(f['distance_cm'], f['strength'], a.min_cm, a.max_cm)
+        if rows:
+            n = len(rows)   # reader thread appends concurrently
+            batch = rows[:n]
+            del rows[:n]
+            for f in batch:
+                why = classify(f['distance_cm'], a.min_cm, a.max_cm)
                 if why:
                     rejected += 1
                     reasons[why] += 1
@@ -85,9 +88,13 @@ def main():
             seq_last = s
             if x.get_type() == 'RANGEFINDER' and last_sent_cm is not None:
                 echoes.append((x.distance * 100, last_sent_cm))
-    rng.close()
-    print(f'TFmini frames forwarded: {sent}  rejected: {rejected} {dict(reasons)}  '
-          f'checksum failures: {dec.checksum_failures}')
+        time.sleep(0.002)
+    rng_stop.set()
+    report = reader.join()
+    if rng_errors:
+        print('\n'.join(rng_errors))
+    print(f'GRF packets forwarded: {sent}  rejected: {rejected} {dict(reasons)}  '
+          f'checksum failures: {report["checksum_failures"]}')
     print(f'FC->Pi packets: {got}  lost: {lost} ({100 * lost / max(1, got + lost):.2f}%)')
     if echoes:
         fc_cm, pi_cm = echoes[-1]

@@ -15,8 +15,7 @@ from PyQt5 import QtCore, QtGui, QtWidgets
 from recording_storage import capture_folder
 
 ROOT = Path(__file__).resolve().parents[1]
-RANGE_DEVICE = '/dev/ttyAMA0'
-RANGE_CONFIG = ROOT/'config/rangefinder-tfmini-s.yaml'
+RANGE_CONFIG = ROOT/'config/rangefinder-grf250.yaml'
 
 
 class Demo(QtWidgets.QWidget):
@@ -103,11 +102,14 @@ class Demo(QtWidgets.QWidget):
 
     @staticmethod
     def range_arguments(raw):
-        # Downward TFmini-S: recorded in both modes, fused only in live mode.
+        # Downward GRF-250 on USB: recorded in both modes, fused only in live mode.
         # VIO_NO_RANGE_FINDER=1 restores the camera+IMU-only launch.
-        if os.environ.get('VIO_NO_RANGE_FINDER') == '1' or not Path(RANGE_DEVICE).exists():
+        sys.path.insert(0, str(ROOT/'tools'))
+        from grf250 import find_device
+        device = find_device()
+        if os.environ.get('VIO_NO_RANGE_FINDER') == '1' or not device:
             return []
-        return ['--range-finder', RANGE_DEVICE] + ([] if raw else ['--range-config', str(RANGE_CONFIG)])
+        return ['--range-finder', device] + ([] if raw else ['--range-config', str(RANGE_CONFIG)])
 
     def spawn(self, command, name):
         log = (ROOT/'data/native-control'/name).open('ab')

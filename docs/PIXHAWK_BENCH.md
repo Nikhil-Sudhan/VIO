@@ -53,7 +53,7 @@ Parameter changes (audited old→new with readback in `data/pixhawk-config-20261
 | BRD_SER2_RTSCTS | 2 | 0 | CTS/RTS not wired |
 | VISO_TYPE | 0 | 1 | accept MAVLink external odometry |
 | RNGFND1_TYPE | 0 | 10 | rangefinder data from Pi over MAVLink |
-| RNGFND1_MIN / MAX | 0.2 / 7 | 0.2 / 8 | match `config/rangefinder-tfmini-s.yaml` |
+| RNGFND1_MIN / MAX | 0.2 / 7 | 0.2 / 8 | matched the old TFmini config. GRF-250 (2026-12-22): raised to 200 m, see below |
 | RNGFND1_ORIENT | — | 25 | downward (default after enabling) |
 | EK3_SRC2_POSXY / VELXY / VELZ / YAW | 0 | 6 | ExtNav as source **set 2** |
 | EK3_SRC2_POSZ | 1 | 1 | baro (unchanged) |

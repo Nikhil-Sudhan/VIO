@@ -1,0 +1,37 @@
+%YAML:1.0
+# Downward LightWare GRF-250 on USB (/dev/serial/by-id/usb-LightWare_*), LWNX binary protocol,
+# 50 Hz, distance in 0.1 m steps (tools/grf250.py). Replaced the TFmini-S on 2026-12-22.
+# Read by adapter/range_update.h. Fused as range to one horizontal surface; it
+# constrains height (and weakly roll/pitch), NOT horizontal position or yaw.
+enabled: 1
+
+# MOUNTING — NOT MEASURED YET. Direction assumes the beam points straight down (IMU -z,
+# IMU frame +x forward, +y left, +z up). Offset is a placeholder 0 until the GRF's position
+# on the drone relative to the IMU is measured; a z error is absorbed by the floor-height state,
+# x/y matter only through tilt.
+extrinsics_status: "unmeasured_placeholder"
+direction_in_imu: [0.0, 0.0, -1.0]
+offset_in_imu_m: [0.0, 0.0, 0.0]
+
+# Noise: output resolution is 0.1 m (quantization alone ~0.03 m 1-sigma); accuracy not yet
+# characterized on this unit. 1-sigma used here.
+sigma_m: 0.15
+# Usable window. Minimum range of the GRF-250 is unconfirmed (driver rejects < 0.2 m).
+# 200 m to match the FC RNGFND1_MAX (2026-12-22); the sensor is rated to 250 m on good targets.
+min_range_m: 0.2
+max_range_m: 200.0
+# GRF strength scale is not the TFmini's (bench readings ~70); no strength gate until characterized.
+min_strength: 0
+max_strength: 65534
+
+# Timing: sample time = USB receipt of the packet - time_offset_s. Internal ranging
+# latency is unmeasured; 0 until estimated from a vertical-motion recording.
+time_offset_s: 0.0
+# Nearest direct-timestamped sample within this window of each camera state (50 Hz -> <= 10 ms away).
+max_sample_age_s: 0.015
+
+# Beam tilt beyond this from straight down is skipped (likely hits walls/furniture).
+max_tilt_deg: 35.0
+# 1-DOF chi-square gate (99%). This many consecutive rejections = new surface.
+chi2_threshold: 6.635
+surface_change_after: 10

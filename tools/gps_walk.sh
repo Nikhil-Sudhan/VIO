@@ -65,7 +65,7 @@ EOF
   setsid nohup "$PY" -u tools/record.py --seconds "$seconds" --finish-on-usr1 \
       --experimental-calibration --estimator-config "$CAL" --config "$CAM" \
       --ram-estimator-output --save-camera-every "${SAVE_CAMERA_EVERY:-4}" --image-format pgm --temperature --image-queue-frames 1600 \
-      --range-finder /dev/ttyAMA0 --range-config "$ROOT/config/rangefinder-tfmini-s.yaml" \
+      --range-finder auto --range-config "$ROOT/config/rangefinder-grf250.yaml" \
       --output "$WALK/recorder" >"$WALK/recorder.log" 2>&1 < /dev/null &
   echo $! > "$WALK/recorder.pid"
   # LED watchdog once the session folder exists. set +e/pipefail: this script's -e/pipefail

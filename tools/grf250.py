@@ -1,4 +1,7 @@
-"""LightWare GRF-250 / GRF-500 UART acquisition (LightWare binary "LWNX" protocol).
+"""LightWare GRF-250 / GRF-500 acquisition over USB (or UART), LightWare binary "LWNX" protocol.
+
+This is the VIO's only range finder (replaced the TFmini-S on 2026-12-22). Over USB it is a
+CDC-ACM port; find_device() picks /dev/serial/by-id/usb-LightWare_* so ttyACM numbering cannot move it.
 
 Protocol (from ArduPilot AP_LightWareSerial + AP_RangeFinder_LightWare_GRF*, master 2026-12;
 the LightWare product guide could not be downloaded; check against it when the unit arrives):
@@ -8,14 +11,17 @@ the LightWare product guide could not be downloaded; check against it when the u
   startup  send b"UUU" to put the sensor in serial mode, then read PRODUCT_NAME (0) -> "GRF..."
   config   UPDATE_RATE (74) = Hz (u32), DISTANCE_OUTPUT (27) = bitmask (u32), STREAM (30) = 5
   data     DISTANCE_DATA_CM (44) payload: u32 distance, u32 strength_db
-           ArduPilot multiplies the distance by 10 to get cm ("0.1 m steps").
-           UNVERIFIED -> DISTANCE_SCALE_CM below; check against a tape measure / TFmini on the bench.
+           The "cm" field is really 0.1 m steps: on GRF250 hw 3 / fw 1.3.1 (2026-12-22)
+           DISTANCE_DATA_CM said 99 while DISTANCE_DATA_MM said 9900 mm -> DISTANCE_SCALE_CM = 10.
+           Bit 6 adds a third u32, logged as temperature in 0.01 degC (read 38.6-40.1 on the
+           bench; inferred, not from the manual). Payload fields follow ascending bit order.
 Rows match tools/rangefinder.py (CSV_FIELDS), so record.py can write them to range.csv the same way.
 Timestamps: host BOOTTIME at the read that completed the packet; `direct` as in rangefinder.py.
 
-usage:  python3 tools/grf250.py --device /dev/ttyAMA4 [--seconds 5] [--rate 50]
+usage:  python3 tools/grf250.py [--device auto] [--seconds 5] [--rate 50]
         python3 tools/grf250.py --selftest        (no hardware: fake sensor on a pty)
 """
+import glob
 import os
 import struct
 import threading
@@ -26,13 +32,20 @@ HEADER = 0xAA
 MSG = dict(PRODUCT_NAME=0, HARDWARE_VERSION=1, FIRMWARE_VERSION=2, SERIAL_NUMBER=3, DISTANCE_OUTPUT=27,
            STREAM=30, DISTANCE_DATA_CM=44, DISTANCE_DATA_MM=45, UPDATE_RATE=74, RETURN_MODE=77)
 STREAM_CM_DISTANCES = 5
-# distance-output bits: 0 first raw, 1 first filtered, 2 first strength, 3 last raw, 4 last filtered, 5 last strength
-OUTPUT_FIRST_FILTERED = (1 << 1) | (1 << 2)
-DISTANCE_SCALE_CM = 10          # UNVERIFIED (see docstring)
-MAX_CM = 50000
+# distance-output bits: 0 first raw, 1 first filtered, 2 first strength, 3 last raw, 4 last filtered, 5 last strength,
+# 6 temperature (inferred, 0.01 degC)
+OUTPUT_FIRST_FILTERED = (1 << 1) | (1 << 2) | (1 << 6)   # payload: distance, strength, temperature
+DISTANCE_SCALE_CM = 10          # bench-checked against DISTANCE_DATA_MM (see docstring)
+MAX_CM = 25000
 PAYLOAD_MAX = 256           # as ArduPilot; bounds the stall after a false header byte
 CSV_FIELDS = ['sequence', 'host_receipt_boot_ns', 'transmit_start_boot_ns', 'direct', 'distance_cm',
               'strength', 'temperature_raw', 'temperature_c', 'valid', 'invalid_reason']
+
+
+def find_device():
+    """Stable path of the USB-attached LightWare sensor, or None."""
+    found = sorted(glob.glob('/dev/serial/by-id/usb-LightWare_*'))
+    return found[0] if found else None
 
 
 def boot_ns():
@@ -179,16 +192,23 @@ class GRFReader:
                     continue
                 last_progress = time.monotonic()
                 blocked = waiting == 0
+                if blocked:
+                    # USB delivers a whole packet in one transfer: the blocking read returned its first
+                    # byte, the rest is already buffered. Take it now so the packet still counts as
+                    # directly observed (arrival = receipt) instead of as backlog.
+                    data += port.read(port.in_waiting)
                 for mid, pl, at_end in self.decoder.push(data):
                     if mid != MSG['DISTANCE_DATA_CM'] or len(pl) < 8:
                         continue
                     raw, strength = struct.unpack('<II', pl[:8])
+                    temp_raw = struct.unpack('<i', pl[8:12])[0] if len(pl) >= 12 else 0
                     cm = raw * DISTANCE_SCALE_CM
                     reason = classify(cm)
                     tx = round((3 + 1 + len(pl) + 2) * 10 * 1e9 / self.baud)
                     row = {'sequence': sequence, 'host_receipt_boot_ns': receipt, 'transmit_start_boot_ns': receipt - tx,
                            'direct': bool(blocked and at_end), 'distance_cm': cm, 'strength': strength,
-                           'temperature_raw': '', 'temperature_c': '', 'valid': not reason, 'invalid_reason': reason}
+                           'temperature_raw': temp_raw, 'temperature_c': temp_raw / 100,
+                           'valid': not reason, 'invalid_reason': reason}
                     sequence += 1
                     r = self.report
                     r['frames'] += 1
@@ -243,7 +263,7 @@ def fake_sensor(fd, stop, distance_raw=123, rate_hz=50):
                 streaming |= mid == MSG['STREAM']
                 os.write(fd, encode(mid, pl))
         if streaming and time.monotonic() >= nxt:
-            os.write(fd, b'\x00\x13' + encode(MSG['DISTANCE_DATA_CM'], struct.pack('<II', distance_raw, 45)))
+            os.write(fd, b'\x00\x13' + encode(MSG['DISTANCE_DATA_CM'], struct.pack('<IIi', distance_raw, 45, 3950)))
             nxt += 1 / rate
         time.sleep(0.002)
 
@@ -267,7 +287,8 @@ def selftest():
     stop.set()
     rep = reader.join()
     assert not errors, errors
-    assert rep['product'] == 'GRF250' and rows and all(r['distance_cm'] == 1230 and r['valid'] for r in rows), rows[:3]
+    assert rep['product'] == 'GRF250' and rows and all(r['distance_cm'] == 1230 and r['valid'] and r['temperature_c'] == 39.5
+                                                       for r in rows), rows[:3]
     print(f"selftest OK: product {rep['product']}, {len(rows)} packets in ~1 s "
           f"({rep.get('mean_rate_hz', 0):.0f} Hz), distance {rows[-1]['distance_cm']} cm, "
           f"crc failures {rep['checksum_failures']}")
@@ -279,7 +300,7 @@ def main():
     import json
     import statistics
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    p.add_argument('--device', default='/dev/ttyAMA4')
+    p.add_argument('--device', default='auto', help='auto = /dev/serial/by-id/usb-LightWare_*')
     p.add_argument('--baud', type=int, default=115200)
     p.add_argument('--rate', type=int, default=50)
     p.add_argument('--seconds', type=float, default=5)
@@ -287,6 +308,8 @@ def main():
     a = p.parse_args()
     if a.selftest:
         return selftest()
+    if a.device == 'auto':
+        a.device = find_device() or p.error('no USB LightWare sensor found (/dev/serial/by-id/usb-LightWare_*)')
     stop, errors, rows = threading.Event(), [], []
     reader = GRFReader(a.device, rows.append, stop, errors, baud=a.baud, rate_hz=a.rate)
     reader.start()

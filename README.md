@@ -11,6 +11,8 @@ still uses v1 until v2 is reviewed. See [fast start notes](docs/FAST_START.md).
 
 ## Downward range finder integration — December 4, 2026
 
+(2026-12-22: the TFmini-S was replaced by a LightWare GRF-250 on USB, 50 Hz,
+`config/rangefinder-grf250.yaml`; see docs/RANGE_FINDER.md.)
 A downward TFmini-S on `/dev/ttyAMA0` (~98 Hz) is recorded and fused as a
 range-to-floor EKF update. It constrains height/vertical scale only, not horizontal
 drift. The native app enables it automatically (`VIO_NO_RANGE_FINDER=1` disables).

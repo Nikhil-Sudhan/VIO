@@ -39,7 +39,7 @@ def main():
     p.add_argument('--experimental-calibration', action='store_true', help='Explicit bounded manual demo using reviewed provisional calibration; NOT navigation validation')
     p.add_argument('--finish-on-usr1', action='store_true', help='SIGUSR1 ends a guided capture normally, with IMU tail')
     p.add_argument('--save-camera-every', type=int, default=1, help='Demo archive stride only; every camera frame still feeds live VIO')
-    p.add_argument('--range-finder', metavar='DEVICE', help='Also record a TFmini-S/Plus UART range finder, e.g. /dev/ttyAMA0 (read only; no commands sent)')
+    p.add_argument('--range-finder', metavar='DEVICE', help='Also record the LightWare GRF-250 range finder: device path, or auto (USB by-id). Sets its rate/output/stream on start')
     p.add_argument('--range-config', type=Path, help='Fuse range finder samples into the live estimator using this mounting/noise config')
     p.add_argument('--no-camera-archive', action='store_true', help='Live demo only: feed every camera frame to VIO without saving raw camera images')
     p.add_argument('--image-queue-frames', type=int, default=IMAGE_QUEUE_FRAMES, help='Image writer buffer; raise it for long disk takes so SD-card stalls cannot end the run (~0.5 MB RAM per frame)')
@@ -112,7 +112,7 @@ def main():
               'boot_id': Path('/proc/sys/kernel/random/boot_id').read_text().strip(),
               'camera_config_sha256': None if args.imu_only else hashlib.sha256(args.config.read_bytes()).hexdigest(),
               'acquisition_source_sha256': {name: hashlib.sha256((ROOT / 'tools' / name).read_bytes()).hexdigest()
-                                           for name in ('record.py', 'recording_storage.py', 'imu_fifo_probe.py', 'live_bridge.py', 'online_imu.py', 'stream_protocol.py', 'calibration_guard.py', 'rangefinder.py')},
+                                           for name in ('record.py', 'recording_storage.py', 'imu_fifo_probe.py', 'live_bridge.py', 'online_imu.py', 'stream_protocol.py', 'calibration_guard.py', 'grf250.py')},
               'camera_timestamp': 'unmodified SensorTimestamp; not an exposure midpoint',
               'imu_timestamp': 'FIFO hardware ticks and host clock read brackets; mapping is derived separately',
               'clock_start': {'boottime_ns': boot_ns(), 'monotonic_ns': time.monotonic_ns()},
@@ -243,7 +243,7 @@ def main():
             stream.submit(dict(row, kind='range'))
 
     def range_writer():
-        from rangefinder import CSV_FIELDS
+        from grf250 import CSV_FIELDS
         try:
             with (folder / 'range.csv').open('x', newline='', buffering=65536) as f:
                 writer = csv.DictWriter(f, fieldnames=CSV_FIELDS, extrasaction='ignore')
@@ -344,10 +344,13 @@ def main():
         if not imu_ready.wait(5) or errors:
             raise RuntimeError('IMU failed to start')
         if args.range_finder:
-            from rangefinder import RangeFinderReader
+            from grf250 import GRFReader, find_device
+            device = find_device() if args.range_finder == 'auto' else args.range_finder
+            if not device:
+                raise RuntimeError('No USB LightWare range finder found (/dev/serial/by-id/usb-LightWare_*)')
             range_writer_thread = threading.Thread(target=range_writer, name='range-writer', daemon=True)
             range_writer_thread.start()
-            range_reader = RangeFinderReader(args.range_finder, range_sink, stop, errors)
+            range_reader = GRFReader(device, range_sink, stop, errors)
             range_reader.start()
         if not args.imu_only:
             cam = Picamera2()

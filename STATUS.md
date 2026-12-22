@@ -690,3 +690,22 @@ review.json yet, so the calibration guard refuses it and the native app still st
 v1; app default and status texts are unchanged. Details docs/FAST_START.md,
 evidence/fast-start-20261214/summary.json. Working replays: data/fastinit-20261214/.
 Nothing committed.
+
+## TFmini-S replaced by LightWare GRF-250 (USB) — 2026-12-22
+
+GRF-250 (hw 3, fw 1.3.1, serial GRF-00188) attached over USB:
+/dev/serial/by-id/usb-LightWare_Optoelectronics_lwnx_device_64GRF-00188-if00 (ttyACM0).
+User asked to remove the old lidar and use the new one: tools/rangefinder.py,
+config/rangefinder-tfmini-s.yaml and tests/test_rangefinder.py removed; record.py,
+native_demo.py, gps_walk.sh, fc_link_check.py now use tools/grf250.py
+(--range-finder auto) and config/rangefinder-grf250.yaml; fc_bridge/fc_link_check
+--max-cm default 20000 (200 m, config max_range_m 200).
+Bench checks: distance scale confirmed x10 (cm message 99 = mm message 9900);
+50 Hz, 0 CRC errors. Fixed two driver bugs found on the real unit: over USB no packet
+was marked direct (estimator would have used none; now 151/151), and the empty
+temperature field would have crashed the live stream/replay (now bit 6, ~40 degC).
+tests/test_grf250.py 9 pass; Python suite has only the 2 environment errors that were
+already there; C++ range test passes.
+OPEN: pointed at the ceiling it reads a constant 9.90 m, strength ~70; not yet known
+whether real or a no-target value. Mount offset unmeasured (0 placeholder, beam down).
+Min range unconfirmed. No flight on the GRF yet.

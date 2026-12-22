@@ -144,7 +144,7 @@ def main():
     p.add_argument('--origin', default='12.9905455,80.2277239,14.0',
                    help='lat,lon,alt_m sent as EKF origin if the FC has none (default: Dec 17 walk GPS); "none" = never')
     p.add_argument('--min-cm', type=int, default=20)
-    p.add_argument('--max-cm', type=int, default=800)
+    p.add_argument('--max-cm', type=int, default=20000)
     p.add_argument('--keepalive-after', type=float, default=0.2,
                    help='With no valid VIO pose for this long, send ODOMETRY with quality -1 (FC never fuses it, '
                         'VISO_QUAL_MIN>=0) so VisOdom stays healthy and the drone can arm on the ground; 0 = off')
@@ -272,7 +272,7 @@ def main():
                 session = found[-1].parent
                 st['session'] = str(session)
                 poses, rng, trk = (Tail(session/'vio'/n) for n in ('valid-poses.csv', 'range.csv', 'tracking.csv'))
-                raw = Tail(session/'range.csv')   # raw TFmini samples (~100 Hz), independent of VIO
+                raw = Tail(session/'range.csv')   # raw GRF-250 samples (~50 Hz), independent of VIO
         if session is not None:
             try:
                 for row in trk.lines():
